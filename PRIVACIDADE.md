@@ -12,7 +12,13 @@ A pasta é `~/.escritorio-agentes/` (ou a que a variável `ESCRITORIO_DIR` indic
 |---|---|
 | `token` | O token de acesso ao servidor local (64 caracteres hexadecimais, gerado na primeira execução). Quem o tem comanda as suas sessões, então não o compartilhe. |
 | `roles.json` | Qual sessão é o Gerente de Projeto de cada projeto (chave do projeto e id da sessão). |
+| `session-queue.json` | Pedidos de sessão na fila (nome, prompt inteiro, modelo, effort, pasta, contexto e estado). Até 200; os encerrados saem primeiro. |
 | `profile-roles.json` | O papel que você fixou para cada perfil de agente. |
+| `session-titles.json` | O nome que você deu a cada sessão líder (chave do projeto, id da sessão e nome), no máximo 500. |
+| `agent-names.json` | Os nomes que você dá aos sub-agentes: por projeto, por id de sessão e agente (enquanto o sub-agente roda) ou por perfil de agente. |
+| `appearance.json` | A aparência que você escolhe para os personagens (cores, cabelo e acessório de uma lista fixa): por id de sessão e agente, por perfil de agente ou por papel. |
+| `custom-roles.json` | Os papéis que você cria (identificador, nomes nos dois idiomas, sigla, cor e zona da mesa), no máximo 12. |
+| `session-roles.json` | As sessões marcadas como Product Owner: chave do projeto e ids das sessões, até 200. |
 | `cwds.json` | Até 5 pastas de trabalho por projeto (as mais recentes), usadas para achar o repositório do Kanban depois que o servidor reinicia. |
 | `projects.json` | O Project do GitHub vinculado a cada projeto (dono, tipo, número, repositório) ou a escolha de usar só o quadro local, e a preferência de mover cards sozinho. |
 | `boards/<chave>.json` | O cache do Kanban de cada projeto. Guarda o vínculo com o Project e os ids dos campos; as colunas e opções; os cards (título, coluna, status, papel, agente, LT, Dev, QA, responsáveis, tipo, número, endereço, repositório, estado, etiquetas e PRs ligados); os cards locais, com a descrição (até 2000 caracteres); a ligação entre sessão e card; os cards ocultos; os PRs já vistos como mesclados; a fila de escritas pendentes (mover, papel, agente); e o estado offline. |
@@ -20,12 +26,16 @@ A pasta é `~/.escritorio-agentes/` (ou a que a variável `ESCRITORIO_DIR` indic
 
 O servidor não grava prompts, eventos, perguntas nem instruções em disco.
 
+Fora dessa pasta, o servidor grava só quando você confirma **Criar arquivo** no diálogo **Novo perfil** do Elenco: o perfil de agente (`<nome>.md`, com o texto que você escreveu) em `.claude/agents/` da pasta do projeto ou em `~/.claude/agents/`. Arquivo existente nunca é sobrescrito.
+
 ## O que fica só na memória do servidor
 
 - Os últimos 5 prompts de cada sessão, cortados em 8000 caracteres, e os prompts dos sub-agentes, cortados em 16000.
 - Os eventos recentes (ferramentas, sessões, agentes), no máximo 500 por projeto, e até 60 agentes por sessão.
 - A conversa do agente (a narração entre as ferramentas e a resposta final de cada turno), cortada em 2000 caracteres, no máximo 150 mensagens por projeto, à parte dos eventos. O plugin a lê da transcrição local da sessão, sem chamar o modelo, e o texto só vai ao servidor local; nunca vai a log nem a disco.
 - As perguntas, as permissões e as instruções pendentes. Cada pergunta expira em até 24 horas.
+- O elenco: nome, descrição, modelo e ferramentas dos perfis de agentes (`.md`) do projeto, do seu usuário, do plugin do escritório e dos plugins instalados e habilitados. Para achar esses últimos, o plugin roda `claude plugin list --json` (só leitura) ao começar a sessão e lê só a pasta `agents/` de cada um. O corpo do prompt dos perfis não é enviado.
+- A cota de 5 horas e a semanal da sua conta: só o percentual usado, o horário de renovação e a hora da leitura, só na memória do servidor local, e somem quando ele encerra. Nada de plano, valor em dinheiro, e-mail ou identificador de conta.
 
 Isso se perde quando o servidor para, inclusive quando ele sai sozinho por ociosidade (por padrão, depois de 60 minutos sem sessões ao vivo nem navegadores abertos; a variável `ESCRITORIO_IDLE_EXIT_MIN` muda esse prazo).
 
@@ -36,7 +46,12 @@ O comando `/escritorio` grava um atalho HTML em `offices/` dentro da pasta do pl
 ## No navegador
 
 - `sessionStorage` da aba: guarda o token enquanto a aba está aberta, com a chave `esc-token`. Fechar a aba apaga. A página também remove o `#token=` do endereço assim que o lê.
-- `localStorage`: guarda o layout dos móveis do escritório (chave `escritorio-agentes.layout.v1`, uma por projeto). Não tem token nem conteúdo de sessão.
+- `localStorage`: guarda só preferências da tela. Não tem token nem conteúdo de sessão.
+  - `escritorio-agentes.layout.v1`: layout dos móveis (uma chave por projeto).
+  - `escritorio-agentes.guia.v1`: marca que você já viu o guia de primeiro uso.
+  - `escritorio.idioma`: idioma escolhido (PT ou EN).
+  - `escritorio.feedFiltro`: filtro da atividade ao vivo (Conversa, Comandos ou Tudo).
+  - `escritorio.lancadorEscolha`: último modelo e effort escolhidos em "Nova sessão".
 
 ## O que sai da máquina
 
@@ -51,5 +66,5 @@ Não há CDN: o Three.js vai embutido na página. Não há telemetria nem analyt
 
 1. Pare o servidor (ou espere ele sair por ociosidade).
 2. Apague a pasta `~/.escritorio-agentes/`. Isso remove o token, os papéis, as pastas lembradas, os vínculos, os quadros em cache e os backups. Um token novo é gerado na próxima execução.
-3. Se quiser, apague os atalhos `offices/` da pasta do plugin e o `localStorage` do navegador (layout dos móveis) para `127.0.0.1:37821`.
+3. Se quiser, apague os atalhos `offices/` da pasta do plugin e o `localStorage` do navegador (as preferências listadas em "No navegador") para `127.0.0.1:37821`.
 4. Para desinstalar o plugin: `claude plugin uninstall escritorio-agentes@escritorio-agentes`.

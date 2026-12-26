@@ -25,11 +25,11 @@ This repository is for distribution only: it contains the stable plugin package,
 ## Installation
 
 ```bash
-claude plugin marketplace add victorciurlini/escritorio-agentes-marketplace
+claude plugin marketplace add victorciurlini/3d-office-for-ai-agents
 claude plugin install escritorio-agentes@escritorio-agentes
 ```
 
-To pin a version, use the tag: `claude plugin marketplace add victorciurlini/escritorio-agentes-marketplace#v1.2.0`.
+To pin a version, use the tag: `claude plugin marketplace add victorciurlini/3d-office-for-ai-agents#v1.3.0`.
 
 After installing, open a new Claude Code session (or run `/reload-plugins`).
 
@@ -52,6 +52,8 @@ claude plugin update escritorio-agentes@escritorio-agentes
 
 1. In a Claude Code session, run `/escritorio` (or `/office`) or click **🏢 Open office**, in the strip above the message box.
 2. The plugin starts the local server (port 37821) and opens the office for the **session's project** in your browser. The project is the git root of the folder (or the current folder, without git). Each project has its own office and its own furniture layout.
+
+The first time, a short guide shows you around; you can skip it and reopen it with the **?** button on the top bar.
 
 The chip at the top of the office shows the mode:
 
@@ -99,13 +101,29 @@ Everything that waits for you appears in the office (in the "glass room", next t
 
 `start_session` (open a new session) and `ExitPlanMode` can only be approved on the Claude app's own screen. The office shows the **🚪 New session: approve in the app** card, without Allow/Deny, with an **Open in the Claude app** button (in the desktop app). The other `mcp__ccd_*` tools (such as `update_plan` and `wrap_up`) get Allow/Deny in the office.
 
-Opening a session works only when the request is **typed in the Claude app itself**. Text typed in the office enters the session as a plugin message, and the app refuses to open a session in that case; the office shows a notice. This is an app rule, and the plugin doesn't work around it.
+Opening a session works only when the request is **typed in the Claude app itself**. Text typed in the office enters the session as a plugin message, and the app refuses to open a session in that case; the office shows a notice. This is an app rule, and the plugin doesn't work around it. When it is refused, the Project Manager first proposes the session through the office (Windows, you click **Start session**), then uses the session queue, which opens with your next message in the app; asking you to do it in the app comes last.
 
 ### Session launcher (Windows only)
 
 **➕ New session** opens a terminal window with Claude in a project folder, with an initial prompt. Each session opens only when you click **Open session**. The office also ends the sessions it opened: **⏹ End session** (it asks for `/exit`) and, if the session doesn't exit within 20 seconds, **Force quit**, which asks for confirmation. The server removes `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` from the environment of these sessions, so they use your login, not an API key. On macOS and Linux these buttons are hidden.
 
 ![New session dialog with project, name, initial prompt, model, and effort](imagens/06-nova-sessao.png)
+
+### Follow the work
+
+- **An agent's computer:** click a monitor to read that agent's prompts, replies and tool calls, updated live. It is a summary of what the office receives, not the Claude app's screen.
+- **Project Manager dashboard:** click the monitor at the Project Manager's desk to see the team, what is waiting for you, the cards in progress and in review, and each session's context usage.
+- **Claude quota:** a chart on the glass room shows your 5-hour and weekly usage, one ring each. The color changes with usage, and a symbol appears at warning and critical levels. Click it to see when they renew. It reads **Unavailable** until the first reading arrives.
+- **Names:** use **Rename** in the agent panel to give a session or subagent your own name.
+
+### Make it yours
+
+In the live office:
+
+- **Looks:** the **Appearance** button in the agent panel changes colors, hair style and accessory, for that session or for every agent of the same profile. In the Cast, the wardrobe sets a default look per profile or per role.
+- **Roles and islands:** create your own roles in the Cast (up to 12). A role can have its own island of desks (room for 4), also created and deleted in edit mode.
+
+![Appearance editor: a large preview of the character next to color, hair style and accessory options](imagens/08-aparencia.png)
 
 ### Optional Kanban (GitHub Project)
 
@@ -127,11 +145,13 @@ To limit access, create a dedicated token (classic PAT) and pass it in the `ESCR
 - Creating and editing issues from the board also requires `public_repo` (public repository) or `repo` (private).
 - A private repository requires `repo` even to read issues.
 
+On the board, **Search cards** filters as you type, **New card** creates one, and a focused card can be moved with the keyboard (**M**, or **Alt+←/→**).
+
 `/card 15` links the session to card #15 on the board; `/card 0` (or `/card none`) unlinks it.
 
 ### Agent profiles
 
-The plugin ships 6 profiles, which become the `escritorio-agentes:office-*` types. The **🎭 Cast** button shows the profiles available in the project.
+The plugin ships 6 profiles, which become the `escritorio-agentes:office-*` types. In the live office, the **🎭 Cast** button shows the profiles available in the project, including those from your installed plugins.
 
 | Profile | Role | Model | Tools |
 |---|---|---|---|
@@ -141,6 +161,8 @@ The plugin ships 6 profiles, which become the `escritorio-agentes:office-*` type
 | `office-dev-back` | back-end | Sonnet | read, edit, and Bash |
 | `office-qa` | QA | Sonnet | read and Bash (no edit) |
 | `office-devops` | DevOps | Sonnet | read, edit, and Bash |
+
+You can also create your own profiles there, with **New profile** (a form) or **Create with questions**. You see the whole file before it is written to the project's `.claude/agents/` or to `~/.claude/agents/`, and an existing file is never overwritten.
 
 Full reference for the tools and commands: [plugin/README.md](plugin/README.md).
 
@@ -281,7 +303,7 @@ Follow the steps in order. Stop the server **before** you uninstall: it keeps ru
    claude plugin marketplace remove escritorio-agentes
    ```
 
-3. **Delete the data folder `~/.escritorio-agentes/`.** It holds the access `token` for the local server, `cwds.json` (the remembered working folders), the roles (who the Project Manager is), the links to GitHub Projects, each project's Kanban cache (card titles, descriptions, and assignees) and, if they exist, backups. Nothing there expires on its own. Details in [PRIVACY.md](PRIVACY.md).
+3. **Delete the data folder `~/.escritorio-agentes/`.** It holds the access `token` for the local server, `cwds.json` (the remembered working folders), the roles (who the Project Manager is), the links to GitHub Projects, each project's Kanban cache (card titles, descriptions, and assignees), your custom roles, character looks and names, the queued session requests (with the whole prompt) and, if they exist, backups. Nothing there expires on its own. Details in [PRIVACY.md](PRIVACY.md).
 
    PowerShell (Windows):
 

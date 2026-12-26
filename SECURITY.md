@@ -4,7 +4,7 @@
 
 ## How to report a vulnerability
 
-Use GitHub's *private vulnerability reporting* on the `victorciurlini/escritorio-agentes-marketplace` repository: open the **Security** tab, click **Report a vulnerability**, and describe the problem. There is no reporting by email.
+Use GitHub's *private vulnerability reporting* on the `victorciurlini/3d-office-for-ai-agents` repository: open the **Security** tab, click **Report a vulnerability**, and describe the problem. There is no reporting by email.
 
 Don't publish the details of a vulnerability in a public issue, PR, or discussion. If you can, include the plugin version, the operating system, the steps to reproduce, and the impact. Never include your token or the contents of the `~/.escritorio-agentes/` folder in the report.
 

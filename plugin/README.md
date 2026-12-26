@@ -40,7 +40,7 @@ If the plugin can't open the browser, `/escritorio` shows a one-time address, `h
 
 ## Whoever opens the office becomes the Project Manager
 
-When you run `/escritorio` (or click "Open office"), the session becomes the project's **Project Manager**: it moves to the Project Manager's desk, gets the PM badge, and receives the role manual (orchestrate without implementing; open one Tech Lead per board card, at most 2 in parallel; bring decisions to the user). If another session is already the Project Manager, the plugin asks before switching; with no answer in 90 seconds, nothing changes.
+When you run `/escritorio` (or click "Open office"), the session becomes the project's **Project Manager**: it moves to the Project Manager's desk, gets the PM badge, and receives the role manual (orchestrate without implementing; open Tech Leads with up to 2 cards each, at most 2 Tech Leads in parallel; bring decisions to the user). If another session is already the Project Manager, the plugin asks before switching; with no answer in 90 seconds, nothing changes.
 
 - `/escritorio lt` turns promotion off and saves the project's preference (the command and the button stop promoting).
 - `/escritorio gp` promotes again and clears the preference.
@@ -51,7 +51,7 @@ When you run `/escritorio` (or click "Open office"), the session becomes the pro
 ## Plugin tools
 
 The plugin adds them through the `tool.list` hook (with `mcp: false` and a plain name), not through `$.tool.register` (#255). If they don't appear, the plugin logs it in the debug log and warns the office (event `plugin.aviso`).
-Both tools are available to every agent, including background subagents.
+All four tools are available to every agent, including background subagents.
 
 ### `PerguntarAoUsuario`
 
@@ -60,6 +60,14 @@ Parameters: `pergunta`, `opcoes`, `header`, `prazoSegundos`. Any agent can call 
 ### `PedirDecisao`
 
 Parameters: `pergunta`, `opcoes` (2 to 4, with a description), `recomendada`, `contexto`, `prazoSegundos`. It is how the Project Manager and the Tech Leads ask for a decision: it appears in the glass room and in the chat, and the first answer wins (default timeout of 15 minutes). In the terminal, the question and the decision appear in a plugin panel (buttons and a free-text field) that closes on its own when the office answers, as long as the terminal is 144 columns or wider; narrower, and on Desktop and the other surfaces, the native selector stays (it doesn't close on its own, a limitation of the host).
+
+### `ProporSessao`
+
+Parameters: `nome`, `prompt` (up to 500 characters), `modelo`, `effort`, `projeto`, `contexto`, `prazoSegundos`. It is how the Project Manager proposes a new session: the office shows a card with the name, folder, project, model, effort, context, and the whole prompt, and **only your click in the office** (in the browser) opens it; there is no chat dialog that accepts it. The folder is the project's, chosen by the server. The tool waits for the outcome (launched, discarded, or no answer; default timeout of 15 minutes, maximum of 20). Opening sessions from the office only works on Windows; elsewhere, nothing is published.
+
+### `EnfileirarSessao` (session queue)
+
+Parameters: `nome`, `prompt`, `modelo`, `effort`, `projeto`, `contexto` (same rules as `ProporSessao`). It is how a new session is requested on macOS and Linux, where the office can't open a terminal, and a fallback on Windows. The request is only **stored** and the tool returns right away; nothing runs on its own. It appears in the "Session queue" list in the Project Manager's panel, with the whole prompt and a **Discard** button. When **you send the next message in the Claude app**, the Project Manager receives the pending requests and opens each one with `start_session` (the app asks you to confirm). Text typed in the office, messages from other sessions, automatic events, slash commands and messages typed while a turn is already running don't deliver the queue. Each request runs at most once; it goes back to the queue if the app refuses it, and expires after 24 hours or 3 deliveries. The queue needs a Project Manager in the project, keeps up to 20 open requests per project and is saved in `session-queue.json` in the data folder (it contains the whole prompts).
 
 ### "Waiting for the user"
 
@@ -88,7 +96,7 @@ Live activity shows the model's reasoning ("💭 Reasoning", collapsed) when the
 
 The office's permission card has **Allow** and **Deny**; the first decision wins, whether from the office or from the chat. In auto, bypass, and dontAsk modes Claude Code itself decides, so there is no card.
 
-## Opening sessions: only through the Claude app
+## Opening sessions: through the Claude app or the office (Windows)
 
 The Claude app only accepts `mcp__ccd_session__start_session` in a turn that **started with the user typing in the app itself**. Text typed in the office (glass room instructions) enters the session through the plugin, and the app refuses it. Messages from other sessions and automatic events are refused too. Remote Control only changes the refusal message and, when it is on, also blocks the proposal card (the session "proposes" instead of opening, and the app doesn't show the card).
 
@@ -97,6 +105,10 @@ The plugin recognizes the refusal, and the office shows a notice in the lead's f
 **What to do:**
 
 - Type the request to open a session **in the Claude app**, not in the office.
+- If the request didn't come from there and `start_session` is refused, the Project Manager goes through the office, in this order:
+  1. On Windows, it **proposes the session** (`ProporSessao`): you open it by clicking "Start session", in a terminal. After you close it in the terminal (`/exit`), "Move to app" continues the conversation in the app (only once). If you run `/clear` in that terminal, the conversation changes id and "Move to app" no longer applies; pick it up with `claude --resume`.
+  2. On macOS and Linux, or if the proposal does not fit, it puts the session in the **queue** (`EnfileirarSessao`): it opens with your next message in the app.
+  3. The app comes last: you ask for or approve the session there.
 - Optional: turn off "Connect new sessions to Remote Control" so the lead can show the proposal card.
 
 None of this works around the app's protection: it is a rule of the app, and the plugin only warns.
@@ -122,4 +134,4 @@ The plugin ships 6 profiles in `agents/`, which become the `escritorio-agentes:o
 | `office-qa` | qa | Sonnet | Read, Grep, Glob, Bash (no Edit/Write) |
 | `office-devops` | devops | Sonnet | Read, Grep, Glob, Edit, Write, Bash |
 
-When the session starts, the plugin also lists the available profiles (the project's `.claude/agents/`, `~/.claude/agents/`, and the plugin's `agents/`) and sends them to the office (the **🎭 Cast** button, live only).
+When the session starts, the plugin also lists the available profiles (the project's `.claude/agents/`, `~/.claude/agents/`, the plugin's `agents/`, and then the `agents/` folder of each enabled installed plugin, found with `claude plugin list --json`) and sends them to the office (the **🎭 Cast** button, live only).

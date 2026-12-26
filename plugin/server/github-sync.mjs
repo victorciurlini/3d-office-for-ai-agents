@@ -34,6 +34,7 @@ const CANON = { backlog: 'backlog', todo: 'todo', in_progress: 'in progress', re
 const COL_LABEL = { backlog: 'Backlog', todo: 'To Do', in_progress: 'In Progress', review: 'Review', done: 'Done', other: 'Outros' }
 const OPID_RE = /^[A-Za-z0-9_-]{1,40}$/
 const CONFIRM_MS = 2000
+const GIT_RETRY_MS = [2000, 8000, 30000] // #369: recuo das novas tentativas quando o git não responde e ainda não há vínculo
 const ROLE_BY_NAME = { backend: 'backend', frontend: 'frontend', lider: 'techlead', qa: 'qa', devops: 'devops' }
 const KEY_RE = /^[a-zA-Z0-9._-]{1,120}$/
 const MAX_PAGES = 5
@@ -65,6 +66,7 @@ const MSG = {
 }
 
 // ---------- GraphQL (operationName fixo; o mock despacha por ele) ----------
+const TITULO_FILA = 100 // título do Project guardado no item da fila (cabe no aviso de descarte)
 const RL = 'rateLimit{cost remaining resetAt}'
 const Q_REPO = `query EscRepoProjects($owner:String!,$name:String!){repository(owner:$owner,name:$name){projectsV2(first:20){nodes{id number title url closed owner{__typename ... on User{login} ... on Organization{login}}}}}${RL}}`
 const Q_BYNUM = {
@@ -385,7 +387,9 @@ export function createGithubSync(opts) {
   const cwdsFile = path.join(dir, 'cwds.json')
   const boards = new Map()
   const knownTokens = new Set()
-  const detailCache = new Map() // K10: `${board}|${cardKey}` -> { at, data }
+  const detailCache = new Map() // K10: `${board}|${cardKey}` -> { at, data } (at = início da leitura)
+  let detailGen = 0 // K13: sobe a cada invalidação; uma leitura começada antes dela não grava no cache
+  const dropDetail = (ck) => { detailGen++; detailCache.delete(ck) }
   let tokenCache = null
   let tokenMissUntil = 0
   let stopped = false
@@ -437,7 +441,7 @@ export function createGithubSync(opts) {
 
   // K6: offline e ratelimit sobrevivem ao reinício (com o horário em que o servidor pode voltar a chamar o GitHub)
   const savedState = (b) => ((b.status === 'offline' || b.status === 'ratelimit') && bound(b) ? { status: b.status, ...campos('message', b.message || null), resetAt: b.waitUntil || 0 } : null)
-  const fileData = (b) => ({ v: 1, key: b.key, binding: b.binding, fields: b.fields, columnMap: b.columnMap, statusOptions: b.statusOptions, papelOptions: b.papelOptions, hidden: b.hidden, lastSyncAt: b.lastSyncAt, cards: b.cards, localCards: b.localCards, sessionCard: b.sessionCard, mergedSeen: b.mergedSeen, retained: b.retained, outbox: b.outbox, state: savedState(b) })
+  const fileData = (b) => ({ v: 1, key: b.key, binding: b.binding, fields: b.fields, columnMap: b.columnMap, statusOptions: b.statusOptions, papelOptions: b.papelOptions, hidden: b.hidden, lastSyncAt: b.lastSyncAt, cards: b.cards, localCards: b.localCards, sessionCard: b.sessionCard, mergedSeen: b.mergedSeen, retained: b.retained, outbox: b.outbox, ...(b.descarte ? { descarte: b.descarte } : {}), ...(b.duvida ? { duvida: true } : {}), state: savedState(b) })
   const sigOf = (b) => JSON.stringify({ ...fileData(b), lastSyncAt: 0 })
   function persist(b) {
     const sig = sigOf(b)
@@ -453,8 +457,12 @@ export function createGithubSync(opts) {
     const arr = (v) => (Array.isArray(v) ? v : [])
     const ob = ok ? arr(f.outbox).filter((i) => isObj(i) && typeof i.opId === 'string' && typeof i.key === 'string' && ['column', 'role', 'agent'].includes(i.kind)).slice(0, OUTBOX_MAX) : []
     const st = ok && isObj(f.state) && (f.state.status === 'offline' || f.state.status === 'ratelimit') && Number(f.state.resetAt) > 0 ? f.state : null
+    // #451: item gravado por versão anterior não tem projectId: é do vínculo salvo no mesmo arquivo (sem vínculo, segue sem)
+    const doVinculo = ok && isObj(f.binding) && f.binding.projectId
+    if (doVinculo) for (const i of ob) if (!i.projectId) { i.projectId = doVinculo; if (f.binding.projectTitle) i.projectTitle = clip(String(f.binding.projectTitle), TITULO_FILA) }
+    const descarte = ok && isObj(f.descarte) && f.descarte.n > 0 && Array.isArray(f.descarte.projetos) ? f.descarte : null
     b = {
-      outbox: ob, replaying: false, restore: null,
+      outbox: ob, descarte, duvida: ok && f.duvida === true, replaying: false, restore: null,
       key, binding: ok && isObj(f.binding) ? f.binding : null, fields: ok && isObj(f.fields) ? f.fields : null,
       columnMap: ok && isObj(f.columnMap) ? f.columnMap : {}, papelOptions: ok ? arr(f.papelOptions) : [], statusOptions: ok ? arr(f.statusOptions) : [], hidden: ok && isObj(f.hidden) ? f.hidden : {},
       lastSyncAt: ok && typeof f.lastSyncAt === 'number' ? f.lastSyncAt : null,
@@ -465,7 +473,7 @@ export function createGithubSync(opts) {
       choices: [], choiceInfo: [], pendingOps: new Map(), mergeQueue: new Map(), confirmTimer: null,
       timer: null, waitUntil: 0, backoffN: 0, kicked: false, discovered: false, retryDiscover: false, finalLocal: false,
       autoMove: isObj(readProjects()[key]) && readProjects()[key].autoMove === true, freeze: new Map(), sugg: new Map(), declined: new Set(), autoTries: new Map(), selfMoves: new Map(), branchAt: new Map(), sessCwd: new Map(),
-      triedCwd: null, lastDiscoverAt: 0, lastForceAt: 0, fullNext: false, chain: Promise.resolve(), persisted: '',
+      triedCwd: null, gitRetry: null, gitTries: 0, escolhas: 0, lastDiscoverAt: 0, lastForceAt: 0, fullNext: false, chain: Promise.resolve(), persisted: '',
     }
     if (b.binding) b.source = 'github'
     if (b.binding && st) { b.restore = { status: st.status, message: restaurar(st.message, st.messageCode, st.messageParams) }; b.waitUntil = Number(st.resetAt); b.status = st.status; b.message = b.restore.message }
@@ -475,6 +483,19 @@ export function createGithubSync(opts) {
   }
 
   const bound = (b) => b.source === 'github' && !!b.binding
+
+  // ----- #427/#451: a escolha do usuário prevalece sobre o que estava em voo -----
+  // marca(): a escolha e o Project de quando a operação foi ACEITA (não de quando começa: ela pode esperar na fila do quadro).
+  // trocou(): houve outra escolha, ou o quadro já não está no mesmo Project. Daí em diante nada da operação vale, resposta ou erro.
+  const marca = (b) => ({ escolhas: b.escolhas, projectId: b.binding && b.binding.projectId, enviou: false })
+  const trocou = (b, m) => b.escolhas !== m.escolhas || !bound(b) || b.binding.projectId !== m.projectId
+  class Trocou extends Error {}
+  const conferir = (b, m) => { if (trocou(b, m)) throw new Trocou() }
+  const ler = async (b, m, op, query, variables) => { const r = await gql(op, query, variables); conferir(b, m); return r }
+  // Mutation: não sai depois de outra escolha (o token pode demorar: espera por ele antes de conferir). Quem chama confere a resposta.
+  const mutar = async (b, m, op, query, variables) => { await getToken(); conferir(b, m); m.enviou = true; return gql(op, query, variables) }
+  // O que dizer ao cliente: nunca que desfez; o GitHub pode já ter gravado o que foi enviado. `n` = issue que a criação já abriu.
+  const msgTrocou = (m, n) => (n != null ? msg('kanban.quadro-mudou-issue', { n }) : msg(m.enviou ? 'kanban.quadro-mudou-enviada' : 'kanban.quadro-mudou-nao-enviada'))
 
   // ----- WireBoard e eventos -----
   const dec = (b, c) => ({ ...c, hidden: !!b.hidden[c.key], queued: b.outbox.some((i) => i.key === c.key) })
@@ -581,17 +602,20 @@ export function createGithubSync(opts) {
 
   // Um ciclo: (re)descobre se preciso e faz o poll.
   async function cycle(b, force) {
+    if (!force && emRecuo(b)) return // #369
     if (force || !b.discovered || !bound(b)) await discover(b, force)
     if (bound(b) && b.restore) { // K6: estado salvo (offline/ratelimit) ainda vale: nenhuma chamada antes do horário
-      if (b.waitUntil > now()) { b.status = b.restore.status; b.message = b.restore.message; schedule(b); return }
+      if (b.waitUntil > now()) { b.status = b.restore.status; b.message = b.restore.message; schedule(b); avisarDescarte(b); return }
       b.restore = null
     }
     if (bound(b)) await poll(b)
     else schedule(b)
+    avisarDescarte(b)
   }
 
   // ----- descoberta -----
   function setLocal(b, message, { status = 'local', final = false } = {}) {
+    clearGitRetry(b)
     const had = !!b.binding
     b.source = 'local'; b.status = status; b.message = message; b.finalLocal = final
     b.binding = null; b.fields = null; b.cards = []; b.choices = []; b.choiceInfo = []; b.retained = {}
@@ -599,31 +623,71 @@ export function createGithubSync(opts) {
     if (had) persist(b)
   }
 
+  // #451: o aviso do descarte fica no quadro (e no arquivo) até haver um navegador para recebê-lo, e sai uma vez só.
+  function anotarDescarte(b, itens) {
+    if (!itens.length) return
+    const d = b.descarte || { n: 0, projetos: [] }
+    for (const i of itens) {
+      let p = d.projetos.find((x) => x.id === i.projectId)
+      if (!p) d.projetos.push(p = { id: i.projectId, titulo: null })
+      p.titulo = p.titulo || i.projectTitle || null
+    }
+    d.n += itens.length
+    b.descarte = d
+  }
+  const msgDescarte = ({ n, projetos }) => {
+    if (projetos.length > 1) return msg('kanban.fila-descartada-varios', { n })
+    const projeto = projetos[0] && projetos[0].titulo
+    if (projeto) return n === 1 ? msg('kanban.fila-descartada-1', { projeto }) : msg('kanban.fila-descartada-n', { n, projeto })
+    return n === 1 ? msg('kanban.fila-descartada-outro-1') : msg('kanban.fila-descartada-outro-n', { n })
+  }
+  // Chamado depois que o quadro novo já foi emitido (fim do ciclo, escolha do Project, navegador que conecta e fim do reenvio
+  // abandonado). `duvida`: item da fila que já tinha saído quando o quadro mudou (o navegador pode não ser mais o que o pediu).
+  function avisarDescarte(b) {
+    if (stopped || !(b.duvida || b.descarte) || !(info(b.key).viewers > 0)) return
+    const avisos = [b.duvida && msg('kanban.quadro-mudou-enviada'), b.descarte && msgDescarte(b.descarte)].filter(Boolean)
+    b.duvida = false; b.descarte = null; persist(b)
+    for (const a of avisos) emitStatus(b, a)
+  }
+
   function bindGithub(b, binding) {
+    clearGitRetry(b); b.gitTries = 0
     const changed = !b.binding || b.binding.projectId !== binding.projectId
     if (changed) { b.cards = []; b.fields = null; b.columnMap = {}; b.fullNext = true; b.lastSyncAt = null; b.sessionCard = {}; b.retained = {} }
     b.binding = binding
+    // #451: a fila offline é do Project em que a alteração foi feita; ao vincular outro, o que é dele não vai junto
+    const fora = b.outbox.filter((i) => i.projectId && i.projectId !== binding.projectId)
+    if (fora.length) {
+      log(tl('gh.fila-outro-project', { key: b.key, n: fora.length }))
+      b.outbox = b.outbox.filter((i) => !fora.includes(i))
+      anotarDescarte(b, fora.filter((i) => !i.enviada)) // a já enviada tem o aviso "pode ter sido gravada": não entra na contagem
+    }
     b.source = 'github'; b.status = 'syncing'; b.message = null; b.finalLocal = false
     if (b.restore && b.waitUntil > now()) { b.status = b.restore.status; b.message = b.restore.message }
     b.choices = []; b.choiceInfo = []; b.retryDiscover = false
     persist(b)
   }
 
+  // #369: git morto pelo prazo (ou por sinal) não respondeu, então não diz nada sobre o repositório: falha transitória.
+  const gitFalhou = (e, message) => ({ msg: message, transient: !!(e && (e.killed || e.signal)) })
+
   async function gitRemote(cwd) {
     let top
-    try { top = (await run(GIT_BIN, ['-C', cwd, 'rev-parse', '--show-toplevel'])).trim() } catch { return { msg: MSG.norepo } }
+    try { top = (await run(GIT_BIN, ['-C', cwd, 'rev-parse', '--show-toplevel'])).trim() } catch (e) { return gitFalhou(e, MSG.norepo) }
     let url
-    try { url = (await run(GIT_BIN, ['-C', top || cwd, 'remote', 'get-url', 'origin'])).trim() } catch { return { msg: MSG.noorigin } }
+    try { url = (await run(GIT_BIN, ['-C', top || cwd, 'remote', 'get-url', 'origin'])).trim() } catch (e) { return gitFalhou(e, MSG.noorigin) }
     const ref = parseGithubRemote(url)
     return ref ? { ref } : { msg: MSG.notgithub }
   }
 
   const sameProject = (bd, e) => bd && norm(bd.owner) === norm(e.owner) && bd.ownerType === e.ownerType && bd.projectNumber === e.projectNumber
 
-  async function bindExplicit(b, e) {
+  // trocou(): o usuário fez uma escolha depois que a descoberta começou (#410); conferido depois de cada espera.
+  async function bindExplicit(b, e, trocou) {
     if (sameProject(b.binding, e) && b.binding.projectId) { bindGithub(b, b.binding); return }
     const type = e.ownerType === 'org' ? 'org' : 'user'
     const r = await gql('EscProjectByNumber', Q_BYNUM[type], { login: e.owner, number: e.projectNumber })
+    if (trocou()) return
     b.readOnly = r.readOnly
     const node = r.data[type === 'org' ? 'organization' : 'user']
     const p = node && node.projectV2
@@ -631,32 +695,65 @@ export function createGithubSync(opts) {
     bindGithub(b, { owner: e.owner, repo: e.repo || null, ownerType: type, projectNumber: p.number, projectId: p.id, projectTitle: clip(p.title, 200), projectUrl: p.url })
   }
 
-  async function doDiscover(b, force) {
+  function clearGitRetry(b) { if (b.gitRetry) { try { clearTimer(b.gitRetry) } catch {} b.gitRetry = null } }
+
+  // #369: antes da hora não se abre git: há nova tentativa marcada, ou o teto se esgotou há menos de 60 s e não há pasta nova.
+  const emRecuo = (b) => !!b.gitRetry || (b.status === 'local' && b.gitTries >= GIT_RETRY_MS.length && now() - b.lastDiscoverAt <= 60000 && cwdsDe(b.key).join('|') === b.triedCwd)
+
+  // #369: com vínculo (ou escolha pendente) nada muda e o poll segue. Sem vínculo, tenta de novo com recuo; esgotado o teto,
+  // mostra o modo local como antes (sem final: um evento posterior ainda redescobre). Falha antes da hora (só o /sync) não conta.
+  function gitSemResposta(b, message) {
+    if (b.binding || b.status === 'choose') return
+    if (!b.gitRetry && b.gitTries >= GIT_RETRY_MS.length) return setLocal(b, message)
+    b.source = 'local'; b.status = 'syncing'; b.message = null; b.retryDiscover = false // quem tenta de novo é o gitRetry
+    b.finalLocal = false // #416: depois de "usar local" + {auto:true}, o final antigo impediria o gitRetry de rodar
+    if (stopped || b.gitRetry) return
+    b.gitRetry = setTimer(() => { b.gitRetry = null; return enqueue(b, () => (bound(b) || b.finalLocal ? undefined : cycle(b, false))) }, GIT_RETRY_MS[b.gitTries++])
+  }
+
+  // cwds vivos primeiro, depois os persistidos (o servidor pode ter reiniciado sem as sessões falarem de novo)
+  function cwdsDe(key) {
+    const seenCwd = new Set()
+    return [...(info(key).cwds || []), ...readCwds(key)].filter((c) => typeof c === 'string' && c && !isSpareCwd(c) && !seenCwd.has(cwdNorm(c)) && seenCwd.add(cwdNorm(c))).slice(0, MAX_CWDS)
+  }
+
+  async function doDiscover(b, force, trocou) {
     if (OFF) return setLocal(b, MSG.off, { final: true })
     const entry = readProjects()[b.key]
+    if (entry) b.gitTries = 0
     if (entry && entry.local) return setLocal(b, MSG.localChosen, { final: true })
     if (entry && isObj(entry.github)) {
       const g = entry.github
-      if (!(sameProject(b.binding, g) && b.binding.projectId) && !(await getToken())) return setLocal(b, MSG.nogh)
-      return bindExplicit(b, { owner: String(g.owner), ownerType: g.ownerType === 'org' ? 'org' : 'user', projectNumber: Number(g.projectNumber), repo: g.repo || null })
+      if (!(sameProject(b.binding, g) && b.binding.projectId)) {
+        const token = await getToken()
+        if (trocou()) return
+        if (!token) return setLocal(b, MSG.nogh)
+      }
+      return bindExplicit(b, { owner: String(g.owner), ownerType: g.ownerType === 'org' ? 'org' : 'user', projectNumber: Number(g.projectNumber), repo: g.repo || null }, trocou)
     }
     if (!force && b.binding) return bindGithub(b, b.binding)
 
-    // cwds vivos primeiro, depois os persistidos (o servidor pode ter reiniciado sem as sessões falarem de novo)
-    const seenCwd = new Set()
-    const cwds = [...(info(b.key).cwds || []), ...readCwds(b.key)].filter((c) => typeof c === 'string' && c && !isSpareCwd(c) && !seenCwd.has(cwdNorm(c)) && seenCwd.add(cwdNorm(c))).slice(0, MAX_CWDS)
+    const cwds = cwdsDe(b.key)
     b.triedCwd = cwds.join('|')
     if (!cwds.length) return b.binding ? bindGithub(b, b.binding) : setLocal(b, MSG.wait)
-    let ref = null, reason = null
+    let ref = null, reason = null, semResposta = null
     for (const cwd of cwds) {
       const r = await gitRemote(cwd)
       if (r.ref) { ref = r.ref; break }
-      reason = reason || r.msg
+      if (!r.transient) { reason = reason || r.msg; continue }
+      semResposta = semResposta || r.msg
+      if (b.binding) break // o vínculo fica como está: não vale abrir git nas outras pastas
     }
+    if (trocou()) return // #369: o usuário escolheu enquanto o git rodava; a resposta tardia não desfaz
+    if (!ref && semResposta) return gitSemResposta(b, semResposta)
+    clearGitRetry(b); b.gitTries = 0
     if (!ref) return setLocal(b, reason)
-    if (!(await getToken())) return setLocal(b, MSG.nogh)
+    const token = await getToken()
+    if (trocou()) return
+    if (!token) return setLocal(b, MSG.nogh)
 
     const r = await gql('EscRepoProjects', Q_REPO, { owner: ref.owner, name: ref.repo })
+    if (trocou()) return
     b.readOnly = r.readOnly
     const repo = r.data.repository
     if (!repo) return setLocal(b, MSG.norepoGh)
@@ -681,13 +778,18 @@ export function createGithubSync(opts) {
     const before = b.discovered ? discSig(b) : null
     b.discovered = true
     b.lastDiscoverAt = now()
-    try { await doDiscover(b, force) } catch (e) { discoveryFailed(b, e) }
+    const escolhas = b.escolhas
+    const trocou = () => b.escolhas !== escolhas
+    try { await doDiscover(b, force, trocou) } catch (e) { discoveryFailed(b, e, trocou()) }
     log(tl('gh.descoberta', { key: b.key, source: b.source, status: b.status }))
     if (before !== discSig(b)) emitBoard(b)
   }
 
   // Falha transitória na descoberta: mantém o vínculo (se houver) e tenta de novo depois.
-  function discoveryFailed(b, e) {
+  // #410: se o usuário já escolheu, a falha tardia não mexe em nada. Exceção: o limite de requisições vale para o token, então
+  // continua valendo quando a escolha nova também usa o GitHub (no modo local não há o que chamar).
+  function discoveryFailed(b, e, tardia) {
+    if (tardia && !(bound(b) && e instanceof GhError && e.kind === 'ratelimit')) return
     if (!bound(b)) { b.source = 'local'; b.cards = [] }
     b.retryDiscover = !b.binding
     failure(b, e, false)
@@ -710,12 +812,16 @@ export function createGithubSync(opts) {
   }
 
   // ----- poll -----
+  // #427: como na descoberta (#410), a escolha do usuário durante a espera vale: se houve escolha ou o quadro já não está no
+  // mesmo Project, o resultado (resposta ou falha) é descartado. Quem escolheu agenda a leitura seguinte.
   async function poll(b) {
     if (!bound(b)) return
+    const m = marca(b), { projectId } = m
     let items = [], meta = null, cost = 0, rate = null, readOnly = false, truncated = false, after = null
     try {
       for (let page = 1; ; page++) {
-        const r = await gql('EscProjectItems', Q_ITEMS, { id: b.binding.projectId, after })
+        const r = await gql('EscProjectItems', Q_ITEMS, { id: projectId, after })
+        if (trocou(b, m)) return
         readOnly = r.readOnly
         const node = r.data.node
         if (!node || !node.items) throw new GhError('graphql', MSG.noProject)
@@ -727,7 +833,7 @@ export function createGithubSync(opts) {
         if (page >= MAX_PAGES) { truncated = true; break }
         after = pi.endCursor
       }
-    } catch (e) { return failure(b, e) }
+    } catch (e) { return trocou(b, m) ? undefined : failure(b, e) }
     applyPoll(b, meta, items, truncated, rate, cost, readOnly)
   }
 
@@ -763,8 +869,8 @@ export function createGithubSync(opts) {
     const upserts = next.filter((c) => { const p = prev.get(c.key); return !p || p.rev !== c.rev || p.column !== c.column || p.statusName !== c.statusName || (reordered && p.position !== c.position) })
     const keys = new Set(next.map((c) => c.key))
     const removes = [...prev.keys()].filter((k) => !keys.has(k))
-    for (const c of upserts) detailCache.delete(b.key + '|' + c.key) // K10: card mudou -> o detalhe é relido
-    for (const k of removes) detailCache.delete(b.key + '|' + k)
+    for (const c of upserts) dropDetail(b.key + '|' + c.key) // K10: card mudou -> o detalhe é relido
+    for (const k of removes) dropDetail(b.key + '|' + k)
 
     if (!truncated) {
       for (const k of Object.keys(b.hidden)) if (!keys.has(k)) delete b.hidden[k]
@@ -784,7 +890,7 @@ export function createGithubSync(opts) {
     persist(b) // mergedSeen já está em disco antes de qualquer escrita automática
     for (const sid of orphanLinks) emitLink(b, { sessionId: sid, key: null, by: 'office' })
     schedule(b)
-    for (const op of mergeOps) { startOp(b, op); enqueue(b, () => writeStep(b, op)) }
+    for (const op of mergeOps) { op.marca = marca(b); startOp(b, op); enqueue(b, () => writeStep(b, op)) }
     if (b.status === 'ok' && !b.readOnly) replayOutbox(b)
     k7AfterPoll(b, items)
     log(tl('gh.poll', { key: b.key, status: b.status === 'ok' ? 'ok' : b.status, n: next.length, custo: cost, restante: rate ? rate.remaining : '?' }))
@@ -864,6 +970,19 @@ export function createGithubSync(opts) {
     emitAck(b, op, { ok: false, error })
   }
 
+  // #451: escrita abandonada porque o quadro mudou: nada é gravado, enfileirado nem marcado; só o cliente é avisado.
+  // Escrita automática (link, auto, merge) não enviada não tem o que avisar. Da fila offline, só interessa o que já foi enviado,
+  // e vai pelo aviso guardado do quadro, não por ack: depois de recarregar, nenhum navegador reconhece o opId.
+  function descartar(b, op) {
+    op.result = 'trocou'
+    log(tl('gh.escrita-descartada', { key: b.key, opId: op.opId }))
+    if (!op.marca.enviou && (op.replay || op.origin)) return
+    if (!op.replay) return emitAck(b, op, { ok: false, error: msgTrocou(op.marca) })
+    const item = b.outbox.find((i) => i.opId === op.opId)
+    if (item) item.enviada = true // segue na fila; se for descartada ao vincular outro Project, não entra na contagem
+    b.duvida = true; persist(b) // sai no fim do reenvio (avisarDescarte)
+  }
+
   // ----- K6: outbox (escritas feitas offline, reaplicadas na reconexão) -----
   const itemValue = (op) => (op.field === 'column' ? op.toColumn : op.value)
   const canQueue = (b, op) => b.outbox.length < OUTBOX_MAX || b.outbox.some((i) => i.key === op.key && i.kind === op.field)
@@ -872,7 +991,7 @@ export function createGithubSync(opts) {
   function queueOp(b, op) {
     const prevIt = b.outbox.find((i) => i.key === op.key && i.kind === op.field)
     if (prevIt) b.outbox.splice(b.outbox.indexOf(prevIt), 1)
-    b.outbox.push({ opId: op.opId, key: op.key, kind: op.field, value: itemValue(op), expected: prevIt ? prevIt.expected : (op.expected || null), at: now() })
+    b.outbox.push({ opId: op.opId, key: op.key, kind: op.field, value: itemValue(op), expected: prevIt ? prevIt.expected : (op.expected || null), at: now(), projectId: op.marca.projectId, projectTitle: clip(String(b.binding.projectTitle || ''), TITULO_FILA) || undefined })
     const i = b.cards.findIndex((c) => c.key === op.key) // o cache mostra o valor pendente (some só ao reaplicar)
     if (i >= 0) {
       const c = { ...b.cards[i] }
@@ -899,22 +1018,24 @@ export function createGithubSync(opts) {
   function replayOutbox(b) {
     if (b.replaying || !b.outbox.length || !bound(b)) return
     b.replaying = true
+    const m = marca(b)
     enqueue(b, async () => {
       let sent = 0, failed = 0
       try {
-        while (b.outbox.length && !stopped && bound(b) && b.status !== 'offline' && b.status !== 'auth' && b.status !== 'ratelimit') {
+        while (b.outbox.length && !stopped && !trocou(b, m) && b.status !== 'offline' && b.status !== 'auth' && b.status !== 'ratelimit') {
           const it = b.outbox[0]
           const op = opFromItem(b, it)
           let result = 'fail'
-          if (op) { startOp(b, op); await writeStep(b, op); result = op.result || 'fail' }
+          if (op) { op.marca = { ...m }; startOp(b, op); await writeStep(b, op); result = op.result || 'fail' }
           else emitAck(b, { opId: it.opId, key: it.key }, { ok: false, error: msg('kanban.opcao-sumiu') })
-          if (result === 'retry') break
+          if (result === 'retry' || result === 'trocou') break
           const idx = b.outbox.indexOf(it)
           if (idx >= 0) b.outbox.splice(idx, 1)
           persist(b)
           if (result === 'ok') sent++; else failed++
         }
       } finally { b.replaying = false }
+      if (trocou(b, m)) return avisarDescarte(b) // #451: quem escolheu agenda a leitura; o aviso do envio era do quadro anterior
       if (sent || failed) {
         const enviadas = sent === 1 ? msg('kanban.fila-enviada-1') : msg('kanban.fila-enviada-n', { n: sent })
         b.message = failed ? msg('kanban.fila-aviso-falhas', { enviadas, falhas: failed === 1 ? msg('kanban.fila-falha-1') : msg('kanban.fila-falha-n', { n: failed }) }) : msg('kanban.fila-aviso', { enviadas })
@@ -926,6 +1047,7 @@ export function createGithubSync(opts) {
 
   async function writeStep(b, op) {
     op.result = 'fail'
+    const m = op.marca
     const cached = b.cards.find((c) => c.key === op.key)
     const slugAnt = cached ? cached.column : 'other'
     const colAnt = op.field === 'column' ? (slugAnt === 'other' ? msg('kanban.coluna-outros') : colLabel(b, slugAnt)) : null
@@ -934,13 +1056,14 @@ export function createGithubSync(opts) {
       : op.field === 'role' ? msg('kanban.gh-sem-resposta-papel') : msg('kanban.gh-sem-resposta-agente')
     try {
       if (stopped) return
-      if (!bound(b) || !b.fields || !cached) return emitAck(b, op, { ok: false, error: msg('kanban.card-fora-quadro') })
+      conferir(b, m)
+      if (!b.fields || !cached) return emitAck(b, op, { ok: false, error: msg('kanban.card-fora-quadro') })
       const F = b.fields
       const fieldId = op.field === 'column' ? F.statusId : op.field === 'role' ? F.papelId : F.agenteId
       if (!fieldId) return emitAck(b, op, { ok: false, error: msg('kanban.sem-campo') })
       const itemId = op.key.slice(3)
       // (1) relê o item
-      const r1 = await gql('EscItem', Q_ITEM, { id: itemId })
+      const r1 = await ler(b, m, 'EscItem', Q_ITEM, { id: itemId })
       if (!r1.data.node || r1.data.node.isArchived) return emitAck(b, op, { ok: false, error: msg('kanban.item-fora-project') })
       const cur = itemToCard(r1.data.node, F, b.columnMap)
       if (!cur) return emitAck(b, op, { ok: false, error: msg('kanban.item-fora-project') })
@@ -977,7 +1100,8 @@ export function createGithubSync(opts) {
       }
       // (3) a única mutation: updateProjectV2ItemFieldValue
       const value = op.field === 'agent' ? { text: op.value } : { singleSelectOptionId: op.optionId }
-      await gql('EscUpdateField', Q_UPDATE, { projectId: b.binding.projectId, itemId, fieldId, value })
+      await mutar(b, m, 'EscUpdateField', Q_UPDATE, { projectId: m.projectId, itemId, fieldId, value })
+      conferir(b, m)
       // (4) atualiza cache/rev, persiste, ack
       const fv = op.field === 'agent'
         ? { __typename: 'ProjectV2ItemFieldTextValue', text: op.value, field: { id: fieldId } }
@@ -999,6 +1123,7 @@ export function createGithubSync(opts) {
       // (5) poll de confirmação (debounce 2 s)
       scheduleConfirm(b)
     } catch (e) {
+      if (trocou(b, m)) return descartar(b, op)
       const kind = e instanceof GhError ? e.kind : 'graphql'
       if (op.replay && (kind === 'offline' || kind === 'auth' || kind === 'ratelimit')) { op.result = 'retry'; failure(b, e) } // mantém a fila
       else if (kind === 'offline' && !op.origin && !op.replay && canQueue(b, op)) { queueOp(b, op); failure(b, e) }
@@ -1012,6 +1137,7 @@ export function createGithubSync(opts) {
   // Falha parcial (issue criada, mas algo depois falhou): ack ok:false citando o #N, sem nunca tentar criar de novo.
   async function createStep(b, op) {
     let issue = null, itemId = null
+    const m = op.marca
     const partial = (e) => {
       const motivo = e instanceof GhError && e.kind === 'offline' ? msg('kanban.motivo-gh-sem-resposta') : detalheDe(e, 200)
       return issue
@@ -1020,27 +1146,28 @@ export function createGithubSync(opts) {
     }
     try {
       if (stopped) return
-      if (!bound(b) || !b.fields) return emitAck(b, op, { ok: false, key: null, error: msg('kanban.quadro-nao-pronto') })
-      const projectId = b.binding.projectId
+      conferir(b, m)
+      if (!b.fields) return emitAck(b, op, { ok: false, key: null, error: msg('kanban.quadro-nao-pronto') })
+      const { projectId } = m, fields = b.fields
       if (op.repo) {
-        const r0 = await gql('EscRepoId', Q_REPO_ID, { owner: b.binding.owner, name: b.binding.repo })
+        const r0 = await ler(b, m, 'EscRepoId', Q_REPO_ID, { owner: b.binding.owner, name: b.binding.repo })
         const repoId = r0.data.repository && r0.data.repository.id
         if (!repoId) throw new GhError('graphql', msg('kanban.repo-nao-achei'))
-        const r1 = await gql('EscCreateIssue', Q_CREATE_ISSUE, { repositoryId: repoId, title: op.title, body: op.body })
+        const r1 = await mutar(b, m, 'EscCreateIssue', Q_CREATE_ISSUE, { repositoryId: repoId, title: op.title, body: op.body })
         const iss = r1.data.createIssue && r1.data.createIssue.issue
         if (!iss || !iss.id) throw new GhError('graphql', msg('kanban.issue-nao-confirmada'))
         issue = { id: iss.id, number: iss.number }
-        const r2 = await gql('EscAddItem', Q_ADD_ITEM, { projectId, contentId: iss.id })
+        const r2 = await mutar(b, m, 'EscAddItem', Q_ADD_ITEM, { projectId, contentId: iss.id })
         itemId = r2.data.addProjectV2ItemById && r2.data.addProjectV2ItemById.item && r2.data.addProjectV2ItemById.item.id
         if (!itemId) throw new GhError('graphql', msg('kanban.entrada-nao-confirmada'))
       } else {
-        const r1 = await gql('EscAddDraft', Q_ADD_DRAFT, { projectId, title: op.title, body: op.body })
+        const r1 = await mutar(b, m, 'EscAddDraft', Q_ADD_DRAFT, { projectId, title: op.title, body: op.body })
         itemId = r1.data.addProjectV2DraftIssue && r1.data.addProjectV2DraftIssue.projectItem && r1.data.addProjectV2DraftIssue.projectItem.id
         if (!itemId) throw new GhError('graphql', msg('kanban.rascunho-nao-criado'))
       }
-      await gql('EscUpdateField', Q_UPDATE, { projectId, itemId, fieldId: b.fields.statusId, value: { singleSelectOptionId: op.statusOptionId } })
-      if (op.papelOptionId) await gql('EscUpdateField', Q_UPDATE, { projectId, itemId, fieldId: b.fields.papelId, value: { singleSelectOptionId: op.papelOptionId } })
-      const r3 = await gql('EscItem', Q_ITEM, { id: itemId })
+      await mutar(b, m, 'EscUpdateField', Q_UPDATE, { projectId, itemId, fieldId: fields.statusId, value: { singleSelectOptionId: op.statusOptionId } })
+      if (op.papelOptionId) await mutar(b, m, 'EscUpdateField', Q_UPDATE, { projectId, itemId, fieldId: fields.papelId, value: { singleSelectOptionId: op.papelOptionId } })
+      const r3 = await ler(b, m, 'EscItem', Q_ITEM, { id: itemId })
       const card = itemToCard(r3.data.node, b.fields, b.columnMap)
       if (!card) throw new GhError('graphql', msg('kanban.item-nao-lido'))
       const i = b.cards.findIndex((c) => c.key === card.key)
@@ -1050,6 +1177,10 @@ export function createGithubSync(opts) {
       emitAck(b, op, { ok: true, key: card.key, card: dec(b, card) })
       scheduleConfirm(b)
     } catch (e) {
+      if (trocou(b, m)) { // #451: sem failure nem leitura de confirmação; cita a issue que já foi aberta
+        log(tl('gh.escrita-descartada', { key: b.key, opId: op.opId }))
+        return emitAck(b, op, { ok: false, key: null, error: msgTrocou(m, issue && issue.number) })
+      }
       const kind = e instanceof GhError ? e.kind : 'graphql'
       if (kind === 'auth' || kind === 'ratelimit') failure(b, e)
       const error = partial(e)
@@ -1083,7 +1214,7 @@ export function createGithubSync(opts) {
       if (!opt) return { code: 400, error: msg('kanban.papel-inexistente') }
       papelOptionId = opt.id
     }
-    const op = { opId: body.opId, key: null, title, body: typeof body.body === 'string' && body.body ? body.body : undefined, repo: !!b.binding.repo, statusOptionId: todo.id, papelOptionId }
+    const op = { opId: body.opId, key: null, title, body: typeof body.body === 'string' && body.body ? body.body : undefined, repo: !!b.binding.repo, statusOptionId: todo.id, papelOptionId, marca: marca(b) }
     enqueue(b, () => createStep(b, op))
     return { op }
   }
@@ -1147,7 +1278,7 @@ export function createGithubSync(opts) {
     return { ok: true, key: card.key, number: card.number, title: card.title, ...(card.titleCode ? { titleCode: card.titleCode } : {}) }
   }
   function queueLinkWrite(b, part) {
-    const op = { opId: 'link-' + crypto.randomBytes(5).toString('hex'), expected: null, origin: 'link', ...part }
+    const op = { opId: 'link-' + crypto.randomBytes(5).toString('hex'), expected: null, origin: 'link', marca: marca(b), ...part }
     startOp(b, op)
     enqueue(b, () => writeStep(b, op))
   }
@@ -1161,7 +1292,7 @@ export function createGithubSync(opts) {
     if (!bound(b)) return { code: 409, error: msg('kanban.quadro-nao-github') }
     if (b.readOnly) return { code: 403, error: b.message || MSG.readOnly }
     if (typeof body.key !== 'string' || !b.cards.some((c) => c.key === body.key)) return { code: 404, error: msg('kanban.card-nao-encontrado') }
-    const op = { opId: body.opId, key: body.key, expected: isObj(body.expected) ? body.expected : null }
+    const op = { opId: body.opId, key: body.key, expected: isObj(body.expected) ? body.expected : null, marca: marca(b) }
     if (kind === 'moves') {
       if (!(typeof body.toColumn === 'string' && (COLUMNS.includes(body.toColumn) || columnsOf(b.statusOptions, b.columnMap).some((c) => c.slug === body.toColumn)))) return { code: 400, error: msg('kanban.coluna-invalida') } // K9: qualquer coluna do Project
       if (!b.fields || !b.fields.statusId) return { code: 409, error: msg('kanban.sem-campo-status') }
@@ -1199,12 +1330,14 @@ export function createGithubSync(opts) {
   async function positionStep(b, op) {
     try {
       if (stopped) return
+      conferir(b, op.marca)
       const ordered = byPosition(b.cards)
       const cur = ordered.find((c) => c.key === op.key)
-      if (!bound(b) || !cur) return emitAck(b, op, { ok: false, error: msg('kanban.card-fora-quadro') })
+      if (!cur) return emitAck(b, op, { ok: false, error: msg('kanban.card-fora-quadro') })
       const after = op.afterKey ? ordered.find((c) => c.key === op.afterKey) : null
       if (op.afterKey && (!after || after.column !== cur.column)) return emitAck(b, op, { ok: false, error: msg('kanban.ordem-mudou') })
-      await gql('EscUpdatePosition', Q_POSITION, { projectId: b.binding.projectId, itemId: op.key.slice(3), afterId: after ? after.key.slice(3) : null })
+      await mutar(b, op.marca, 'EscUpdatePosition', Q_POSITION, { projectId: op.marca.projectId, itemId: op.key.slice(3), afterId: after ? after.key.slice(3) : null })
+      conferir(b, op.marca)
       // atualiza o cache: tira o card e o põe depois de `after` (ou no topo) e renumera
       const rest = ordered.filter((c) => c.key !== op.key)
       const at = after ? rest.findIndex((c) => c.key === after.key) + 1 : 0
@@ -1216,7 +1349,10 @@ export function createGithubSync(opts) {
       emitAck(b, op, { ok: true, card: dec(b, card) })
       if (moved.length) { try { bcast(b.key, 'board.patch', { project: b.key, upserts: moved.map((c) => dec(b, c)), removes: [], status: b.status, message: b.message, lastSyncAt: b.lastSyncAt, nextSyncAt: b.nextSyncAt }) } catch {} }
       scheduleConfirm(b)
-    } catch (e) { ackFailure(b, op, e, msg('kanban.gh-sem-resposta-posicao')) }
+    } catch (e) {
+      if (trocou(b, op.marca)) return descartar(b, op)
+      ackFailure(b, op, e, msg('kanban.gh-sem-resposta-posicao'))
+    }
   }
 
   // Valida (síncrono) e enfileira. Devolve { code, error } ou { op }.
@@ -1238,7 +1374,7 @@ export function createGithubSync(opts) {
       if (a.column !== card.column) return { code: 400, error: msg('kanban.afterkey-outra-coluna') }
     }
     if (b.status === 'offline') return { code: 409, error: msg('kanban.reordenar-offline') }
-    const op = { opId: body.opId, key: card.key, afterKey }
+    const op = { opId: body.opId, key: card.key, afterKey, marca: marca(b) }
     enqueue(b, () => positionStep(b, op))
     return { op }
   }
@@ -1308,7 +1444,7 @@ export function createGithubSync(opts) {
     if (faltas.length) { log(tl('gh.auto-nao-move', { key: b.key, card: card.key, coluna: toColumn, faltas: listar(faltas) })); return false }
     const op = {
       opId: 'auto-' + crypto.randomBytes(5).toString('hex'), key: card.key, expected: { column: card.column }, field: 'column', toColumn,
-      optionId: opt.id, optionName: opt.name, origin: 'auto', reason: msg(accepted ? 'kanban.k7-sugestao-aceita' : 'kanban.k7-automatico', { motivo: why }), from: card.column, sessionId, accepted: !!accepted,
+      optionId: opt.id, optionName: opt.name, origin: 'auto', marca: marca(b), reason: msg(accepted ? 'kanban.k7-sugestao-aceita' : 'kanban.k7-automatico', { motivo: why }), from: card.column, sessionId, accepted: !!accepted,
     }
     startOp(b, op)
     enqueue(b, () => writeStep(b, op))
@@ -1429,7 +1565,7 @@ export function createGithubSync(opts) {
     const b = getBoard(key)
     if (kick(b)) return
     const i = info(key)
-    if (!bound(b) && !b.finalLocal && b.status !== 'choose' && b.discovered && ((i.cwds || []).filter(Boolean).slice(0, 5).join('|') !== b.triedCwd || now() - b.lastDiscoverAt > 60000)) {
+    if (!bound(b) && !b.gitRetry && !b.finalLocal && b.status !== 'choose' && b.discovered && ((i.cwds || []).filter(Boolean).slice(0, 5).join('|') !== b.triedCwd || now() - b.lastDiscoverAt > 60000)) {
       enqueue(b, () => cycle(b, false)); return
     }
     schedule(b)
@@ -1438,6 +1574,7 @@ export function createGithubSync(opts) {
   function viewerChanged(key) {
     if (stopped || !validKey(key)) return
     const b = getBoard(key)
+    avisarDescarte(b) // #451: aviso guardado sem navegador aberto (o index já mandou o quadro a quem conectou)
     if (kick(b)) return
     const i = info(key)
     if (i.viewers > 0 && bound(b) && now() - (b.lastSyncAt || 0) > POLL_MS && b.waitUntil <= now()) { enqueue(b, () => poll(b)); return }
@@ -1446,7 +1583,7 @@ export function createGithubSync(opts) {
 
   function snapshot(key) { return wire(getBoard(key)) }
   function whenIdle(key) { return getBoard(key).chain }
-  function stop() { stopped = true; for (const b of boards.values()) { clearBoardTimer(b); if (b.confirmTimer) { try { clearTimer(b.confirmTimer) } catch {} b.confirmTimer = null } } }
+  function stop() { stopped = true; for (const b of boards.values()) { clearBoardTimer(b); clearGitRetry(b); if (b.confirmTimer) { try { clearTimer(b.confirmTimer) } catch {} b.confirmTimer = null } } }
 
   // ----- K10: detalhe do card (rastreio + histórico); K11: + título, corpo (Markdown cru), updatedAt e os últimos comentários -----
   async function fetchDetail(b, card) {
@@ -1499,9 +1636,12 @@ export function createGithubSync(opts) {
   async function cardDetail(b, card) {
     const ck = b.key + '|' + card.key
     const hit = detailCache.get(ck)
-    if (hit && now() - hit.at < DETAIL_TTL_MS) return hit.data
+    // K13: descrição e comentários mudam sem mudar o card (rev igual): o cache não vale para quem sincronizou depois da leitura
+    if (hit && now() - hit.at < DETAIL_TTL_MS && hit.at >= (b.lastSyncAt || 0)) return hit.data
+    const at = now(), gen = detailGen
     const data = await fetchDetail(b, card)
-    detailCache.set(ck, { at: now(), data })
+    if (gen !== detailGen) return data
+    detailCache.set(ck, { at, data })
     if (detailCache.size > 300) detailCache.delete(detailCache.keys().next().value)
     return data
   }
@@ -1513,10 +1653,11 @@ export function createGithubSync(opts) {
   const rememberOp = (opId, r) => { issueOps.set(opId, r); if (issueOps.size > ISSUE_OPS_MAX) issueOps.delete(issueOps.keys().next().value); return r }
   const MSG_CONFLICT = msg('kanban.issue-conflito')
 
-  async function issueStep(b, card, body) {
+  async function issueStep(b, card, body, marcaOp) {
     const m = /^([^/\s]+)\/([^/\s]+)$/.exec(card.repo || '')
     if (!m || card.number == null) return { code: 409, json: { error: msg('kanban.sem-issue') } }
-    const r = await gql('EscIssueRead', Q_ISSUE_READ, { owner: m[1], name: m[2], number: card.number })
+    conferir(b, marcaOp)
+    const r = await ler(b, marcaOp, 'EscIssueRead', Q_ISSUE_READ, { owner: m[1], name: m[2], number: card.number })
     const node = r.data.repository && r.data.repository.issueOrPullRequest
     if (!node) return { code: 404, json: { error: msg('kanban.issue-nao-achada') } }
     if (node.__typename !== 'Issue') return { code: 409, json: { error: msg('kanban.so-issues') } }
@@ -1547,16 +1688,17 @@ export function createGithubSync(opts) {
       if (newTitle !== undefined) { parts.push('title:$title'); decl.push('$title:String!'); vars.title = newTitle }
       if (newBody !== undefined) { parts.push('body:$body'); decl.push('$body:String!'); vars.body = newBody }
       const q = `mutation EscUpdateIssue(${decl.join(',')}){updateIssue(input:{id:$id,${parts.join(',')}}){issue{id title body updatedAt}}}`
-      const w = await gql('EscUpdateIssue', q, vars)
+      const w = await mutar(b, marcaOp, 'EscUpdateIssue', q, vars)
+      conferir(b, marcaOp)
       const iss = w.data.updateIssue && w.data.updateIssue.issue
       if (iss) { cur.title = String(iss.title ?? cur.title); cur.body = String(iss.body ?? cur.body); cur.updatedAt = iss.updatedAt || cur.updatedAt }
       log(tl('gh.issue-editada', { key: b.key, n: card.number, op: body.op }))
     }
     // o cache do detalhe cai e o item é relido (o quadro reflete o título novo pelo patch/SSE)
-    detailCache.delete(b.key + '|' + card.key)
+    dropDetail(b.key + '|' + card.key)
     let fresh = card
     try {
-      const r1 = await gql('EscItem', Q_ITEM, { id: card.key.slice(3) })
+      const r1 = await ler(b, marcaOp, 'EscItem', Q_ITEM, { id: card.key.slice(3) })
       const nc = b.fields && r1.data.node ? itemToCard(r1.data.node, b.fields, b.columnMap) : null
       const i = b.cards.findIndex((c) => c.key === card.key)
       if (nc && i >= 0) {
@@ -1566,9 +1708,10 @@ export function createGithubSync(opts) {
           try { bcast(b.key, 'board.patch', { project: b.key, upserts: [dec(b, nc)], removes: [], status: b.status, message: b.message, lastSyncAt: b.lastSyncAt, nextSyncAt: b.nextSyncAt }) } catch {}
         }
       }
-    } catch (e) { log(tl('gh.releitura-falhou', { key: b.key, detalhe: e && e.message })) }
+    } catch (e) { conferir(b, marcaOp); log(tl('gh.releitura-falhou', { key: b.key, detalhe: e && e.message })) }
     let detail
     try { detail = await cardDetail(b, fresh) } catch { detail = { key: card.key, number: card.number, url: card.url || null, title: cur.title, body: cur.body, updatedAt: cur.updatedAt, comments: [], history: [], historyUrl: null, assignees: [], lt: null, dev: null, qa: null, editable: true } }
+    conferir(b, marcaOp)
     return { code: 200, json: detail }
   }
 
@@ -1599,9 +1742,11 @@ export function createGithubSync(opts) {
       if (typeof body.checked !== 'boolean') return { code: 400, json: { error: msg('kanban.checked-invalido') } }
       if (typeof body.expectedLine !== 'string' || body.expectedLine.length > 5000) return { code: 400, json: { error: msg('kanban.expectedline-invalida') } }
     }
+    const marcaOp = marca(b)
     const res = await new Promise((resolve) => {
       enqueue(b, async () => {
-        try { resolve(await issueStep(b, card, body)) } catch (e) {
+        try { resolve(await issueStep(b, card, body, marcaOp)) } catch (e) {
+          if (trocou(b, marcaOp)) return resolve({ code: 409, json: { error: msgTrocou(marcaOp) } }) // #451
           resolve({ code: 502, json: { error: msg('kanban.gravar-falhou', { detalhe: detalheDe(e, 300) }) } })
         }
       })
@@ -1661,12 +1806,13 @@ export function createGithubSync(opts) {
       const b = getBoard(key)
       if (body.local === true) {
         setProjectEntry(key, { local: true })
-        setLocal(b, MSG.localChosen, { final: true }); b.discovered = true; b.kicked = true
+        b.escolhas++; setLocal(b, MSG.localChosen, { final: true }); b.discovered = true; b.kicked = true
         schedule(b); emitBoard(b)
         send(res, 200, wire(b)); return true
       }
       if (body.auto === true) { // volta ao modo automático (apaga a escolha salva)
-        setProjectEntry(key, null); b.lastForceAt = now()
+        // #410: também é escolha; a descoberta em voo (da escolha apagada) é abandonada e o refresh abaixo refaz
+        b.escolhas++; setProjectEntry(key, null); b.lastForceAt = now()
         await refresh(key, { force: true })
         send(res, 200, wire(b)); return true
       }
@@ -1674,9 +1820,10 @@ export function createGithubSync(opts) {
       if (idx < 0) { send(res, 400, { error: msg('kanban.escolha-invalida') }); return true }
       const chosen = b.choiceInfo[idx]
       setProjectEntry(key, { github: { owner: chosen.owner, ownerType: chosen.ownerType, projectNumber: chosen.projectNumber, repo: chosen.repo } })
-      bindGithub(b, chosen)
+      b.escolhas++; bindGithub(b, chosen)
       b.discovered = true; b.kicked = true
       emitBoard(b)
+      avisarDescarte(b)
       enqueue(b, () => poll(b))
       send(res, 200, wire(b)); return true
     }
@@ -1720,6 +1867,7 @@ export function createGithubSync(opts) {
       b.outbox = []; b.sessionCard = {}; b.restore = null
       for (const s of [...b.sugg.values()]) k7Withdraw(b, s) // K7: sugestões abertas deixam de valer
       setProjectEntry(key, { local: true })
+      b.escolhas++
       setLocal(b, dropped ? (dropped === 1 ? msg('kanban.local-descartada-1') : msg('kanban.local-descartadas-n', { n: dropped })) : MSG.localChosen, { final: true })
       b.discovered = true; b.kicked = true
       persist(b); schedule(b); emitBoard(b)

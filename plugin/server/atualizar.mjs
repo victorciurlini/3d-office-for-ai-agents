@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process'
 import { cmdQuote, childEnv, resolveClaude, buildKill, runFile, LaunchError } from './launch.mjs'
 import { Msg, msg, bruto, campos, detalhe } from './mensagens.mjs'
 
-export const URL_PADRAO = 'https://raw.githubusercontent.com/victorciurlini/escritorio-agentes-marketplace/main/plugin/.claude-plugin/plugin.json'
+export const URL_PADRAO = 'https://raw.githubusercontent.com/victorciurlini/3d-office-for-ai-agents/main/plugin/.claude-plugin/plugin.json'
 export const ACOES = ['marketplace', 'dev']
 export const CACHE_MS = 60 * 60 * 1000
 const MKT_RE = /^[A-Za-z0-9._-]+$/

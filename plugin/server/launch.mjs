@@ -125,6 +125,20 @@ export function buildLaunch({ cwd, name, prompt, claudeBin, model, effort, sessi
   return { sessionId, name: n, model: m, effort: ef, file: 'cmd.exe', args: ['/d', '/v:off', '/s', '/k', '"' + tail + '"'], cwd }
 }
 
+// ---------- V1-90 (#327): levar a sessão encerrada ao app ----------
+// Comando: cmd.exe /d /v:off /s /c "<claude> --desktop --resume <uuid>" (cwd = pasta do projeto). NENHUMA outra flag: nada de
+// pular permissões, -p ou prompt. O id passa por uma regex estrita de UUID antes de entrar na linha.
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+export function buildDesktop({ cwd, claudeBin, sessionId }) {
+  if (typeof sessionId !== 'string' || !UUID_RE.test(sessionId)) throw new LaunchError(msg('lancador.id-invalido'))
+  if (typeof cwd !== 'string' || !cwd) throw new LaunchError(msg('lancador.pasta-desconhecida'))
+  if (typeof claudeBin !== 'string' || !claudeBin) throw new LaunchError(msg('lancador.claude-ausente'), 503)
+  let bin
+  try { bin = cmdQuote(claudeBin, 'caminho do claude') } catch (e) { throw new LaunchError(msg('lancador.caminho-claude-invalido', { detalhe: e instanceof LaunchError ? e.msg : bruto(e.message) }), 503) }
+  const tail = [bin, '--desktop', '--resume', sessionId].join(' ')
+  return { file: 'cmd.exe', args: ['/d', '/v:off', '/s', '/c', '"' + tail + '"'], cwd }
+}
+
 // ---------- L3 (#126): encerrar à força ----------
 // Só vale para o PID que o próprio escritório lançou (Map `launched` no servidor). Windows: taskkill /T /F /PID <pid>
 // (spawn com argumentos separados, sem shell). O /T leva a árvore (cmd.exe + claude). Funções puras + um executor injetável.

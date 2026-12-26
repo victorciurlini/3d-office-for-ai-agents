@@ -40,7 +40,7 @@ Se o plugin não consegue abrir o navegador, o `/escritorio` mostra um endereço
 
 ## Quem abre o escritório vira o Gerente de Projeto
 
-Ao rodar `/escritorio` (ou clicar em "Abrir escritório"), a sessão passa a ser o **Gerente de Projeto** do projeto: ela vai para a mesa do Gerente, com o selo GP, e recebe o manual do papel (orquestrar sem implementar; abrir um LT por card, no máximo 2 em paralelo; levar as decisões ao usuário). Se outra sessão já for o GP, o plugin pergunta antes de trocar; sem resposta em 90 segundos, nada muda.
+Ao rodar `/escritorio` (ou clicar em "Abrir escritório"), a sessão passa a ser o **Gerente de Projeto** do projeto: ela vai para a mesa do Gerente, com o selo GP, e recebe o manual do papel (orquestrar sem implementar; abrir LTs com até 2 cards cada um, no máximo 2 LTs em paralelo; levar as decisões ao usuário). Se outra sessão já for o GP, o plugin pergunta antes de trocar; sem resposta em 90 segundos, nada muda.
 
 - `/escritorio lt` desliga a promoção e guarda a preferência do projeto (o comando e o botão deixam de promover).
 - `/escritorio gp` promove de novo e apaga a preferência.
@@ -51,7 +51,7 @@ Ao rodar `/escritorio` (ou clicar em "Abrir escritório"), a sessão passa a ser
 ## Ferramentas do plugin
 
 Entram pelo hook `tool.list` (entrada `mcp: false`, nome simples), não por `$.tool.register` (#255). Se não aparecerem, o plugin registra no log de debug e avisa o escritório (evento `plugin.aviso`).
-As duas ferramentas entram no pool de todos os agentes, sub-agentes em segundo plano incluídos.
+As quatro ferramentas entram no pool de todos os agentes, sub-agentes em segundo plano incluídos.
 
 ### `PerguntarAoUsuario`
 
@@ -60,6 +60,14 @@ Parâmetros: `pergunta`, `opcoes`, `header`, `prazoSegundos`. Qualquer agente po
 ### `PedirDecisao`
 
 Parâmetros: `pergunta`, `opcoes` (de 2 a 4, com descrição), `recomendada`, `contexto`, `prazoSegundos`. É a forma de o Gerente de Projeto e dos LTs pedirem uma decisão: aparece na sala de vidro e no chat, e vale a primeira resposta (prazo padrão de 15 minutos). No terminal, a pergunta e a decisão aparecem num painel do plugin (botões e campo de texto livre) que fecha sozinho quando o escritório responde, desde que o terminal tenha 144 colunas ou mais; mais estreito, no Desktop e nas demais superfícies segue o seletor nativo (que não fecha sozinho, limitação do host).
+
+### `ProporSessao`
+
+Parâmetros: `nome`, `prompt` (até 500 caracteres), `modelo`, `effort`, `projeto`, `contexto`, `prazoSegundos`. É a forma de o Gerente de Projeto propor uma sessão nova: o escritório mostra um cartão com nome, pasta, projeto, modelo, effort, contexto e o prompt inteiro, e **só o clique do usuário no escritório** (no navegador) a abre; não há diálogo no chat que aceite. A pasta é a do projeto, escolhida pelo servidor. A ferramenta espera o desfecho (lançada, descartada ou sem resposta; prazo padrão de 15 minutos, máximo de 20). Abrir sessão pelo escritório só funciona no Windows; fora dele, nada é publicado.
+
+### `EnfileirarSessao` (fila de sessões)
+
+Parâmetros: `nome`, `prompt`, `modelo`, `effort`, `projeto`, `contexto` (mesmas regras da `ProporSessao`). É a forma de pedir uma sessão nova no macOS e no Linux, onde o escritório não abre terminal, e a contingência no Windows. O pedido só é **guardado** e a ferramenta volta na hora; nada roda sozinho. Ele aparece na lista "Fila de sessões" no painel do Gerente de Projeto, com o prompt inteiro e o botão **Descartar**. Quando **você manda a próxima mensagem no app do Claude**, o Gerente recebe os pendentes e abre cada um com `start_session` (o app pede a sua confirmação). Texto digitado no escritório, mensagens de outras sessões, eventos automáticos, comandos de barra e mensagens digitadas com um turno já rodando não entregam a fila. Cada pedido roda no máximo uma vez; volta à fila se o app recusar e expira em 24 horas ou 3 entregas. A fila precisa de um Gerente no projeto, aceita até 20 pedidos em aberto por projeto e fica em `session-queue.json`, na pasta de dados (contém os prompts inteiros).
 
 ### "Esperando o usuário"
 
@@ -88,7 +96,7 @@ A Atividade ao vivo mostra o raciocínio do modelo ("💭 Raciocínio", recolhid
 
 O cartão de permissão do escritório tem **Permitir** e **Negar**; vale a primeira decisão, a do escritório ou a do chat. Nos modos auto, bypass e dontAsk o próprio Claude Code decide, então não há cartão.
 
-## Abrir sessões: só pelo app do Claude
+## Abrir sessões: pelo app do Claude ou pelo escritório (Windows)
 
 O app do Claude só aceita `mcp__ccd_session__start_session` num turno que **começou com o usuário digitando no próprio app**. O texto digitado no escritório (instruções da sala de vidro) entra na sessão pelo plugin, e o app recusa. Mensagens de outras sessões e eventos automáticos também são recusados. O Remote Control só muda a mensagem de recusa e, quando está ligado, também bloqueia o cartão de proposta (a sessão "propõe" em vez de abrir, e o app não mostra o cartão).
 
@@ -97,6 +105,10 @@ O plugin reconhece a recusa e o escritório mostra um aviso no feed do líder, u
 **O que fazer:**
 
 - Digite o pedido de abrir sessão **no app do Claude**, não no escritório.
+- Se o pedido não veio de lá e o `start_session` for recusado, o Gerente de Projeto segue pelo escritório, nesta ordem:
+  1. No Windows, **propõe a sessão** (`ProporSessao`): você a abre com o clique em "Iniciar sessão", num terminal. Depois de encerrá-la no terminal (`/exit`), "Levar ao app" continua a conversa no app (uma vez só). Se você rodar `/clear` naquele terminal, a conversa troca de id e o "Levar ao app" deixa de valer; retome com `claude --resume`.
+  2. No macOS e no Linux, ou se a proposta não servir, põe a sessão na **fila** (`EnfileirarSessao`): ela abre com a sua próxima mensagem no app.
+  3. O app fica por último: você pede ou aprova a sessão lá.
 - Opcional: desligue "Conectar novas sessões ao Remote Control" para o líder poder mostrar o cartão de proposta.
 
 Nada disso contorna a proteção do app: é uma regra dele, e o plugin só avisa.
@@ -122,4 +134,4 @@ O plugin traz 6 perfis em `agents/`, que viram os tipos `escritorio-agentes:offi
 | `office-qa` | qa | Sonnet | Read, Grep, Glob, Bash (sem Edit/Write) |
 | `office-devops` | devops | Sonnet | Read, Grep, Glob, Edit, Write, Bash |
 
-Ao começar a sessão, o plugin também lista os perfis disponíveis (`.claude/agents/` do projeto, `~/.claude/agents/` e `agents/` do plugin) e os envia ao escritório (botão **🎭 Elenco**, só ao vivo).
+Ao começar a sessão, o plugin também lista os perfis disponíveis (`.claude/agents/` do projeto, `~/.claude/agents/`, `agents/` do plugin e, depois, a `agents/` de cada plugin instalado e habilitado, achado com `claude plugin list --json`) e os envia ao escritório (botão **🎭 Elenco**, só ao vivo).

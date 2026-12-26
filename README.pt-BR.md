@@ -25,11 +25,11 @@ Este repositório é só de distribuição: contém o pacote estável do plugin,
 ## Instalação
 
 ```bash
-claude plugin marketplace add victorciurlini/escritorio-agentes-marketplace
+claude plugin marketplace add victorciurlini/3d-office-for-ai-agents
 claude plugin install escritorio-agentes@escritorio-agentes
 ```
 
-Para fixar uma versão, use a tag: `claude plugin marketplace add victorciurlini/escritorio-agentes-marketplace#v1.2.0`.
+Para fixar uma versão, use a tag: `claude plugin marketplace add victorciurlini/3d-office-for-ai-agents#v1.3.0`.
 
 Depois de instalar, abra uma sessão nova do Claude Code (ou rode `/reload-plugins`).
 
@@ -52,6 +52,8 @@ claude plugin update escritorio-agentes@escritorio-agentes
 
 1. Numa sessão do Claude Code, rode `/escritorio` ou clique em **🏢 Abrir escritório** (na faixa acima do campo de mensagem).
 2. O plugin sobe o servidor local (porta 37821) e abre o escritório do **projeto da sessão** no navegador. O projeto é a raiz git da pasta (ou a pasta atual, sem git). Cada projeto tem o seu escritório e o seu layout de móveis.
+
+Na primeira vez, um guia curto apresenta o escritório; dá para pular e reabrir pelo botão **?** da barra do topo.
 
 O chip no topo do escritório mostra o modo:
 
@@ -97,13 +99,29 @@ Tudo o que espera por você aparece no escritório (na "sala de vidro", no perso
 
 `start_session` (abrir uma sessão nova) e `ExitPlanMode` só aceitam aprovação na tela do app do Claude. No escritório aparece o cartão **🚪 Nova sessão: aprove no app**, sem Permitir/Negar, com o botão **Abrir no app do Claude** (no app desktop). As demais ferramentas `mcp__ccd_*` (como `update_plan` e `wrap_up`) têm Permitir/Negar no escritório.
 
-Abrir sessão só funciona quando o pedido é **digitado no próprio app do Claude**. O texto digitado no escritório entra na sessão como mensagem do plugin, e o app recusa abrir sessão nesse caso; o escritório mostra um aviso. Isso é uma regra do app, e o plugin não a contorna.
+Abrir sessão só funciona quando o pedido é **digitado no próprio app do Claude**. O texto digitado no escritório entra na sessão como mensagem do plugin, e o app recusa abrir sessão nesse caso; o escritório mostra um aviso. Isso é uma regra do app, e o plugin não a contorna. Na recusa, o Gerente de Projeto primeiro propõe a sessão pelo escritório (Windows, você clica em **Iniciar sessão**), depois usa a fila de sessões, que abre com a sua próxima mensagem no app; pedir que você faça isso no app fica por último.
 
 ### Lançador de sessões (só no Windows)
 
 **➕ Nova sessão** abre uma janela de terminal com o Claude na pasta de um projeto, com um prompt inicial. Cada sessão só abre por um clique seu em "Abrir sessão". O escritório também encerra as sessões que ele abriu: **⏹ Encerrar sessão** (pede o `/exit`) e, se ela não sair em 20 segundos, **Forçar encerramento**, que pede confirmação. O servidor remove `ANTHROPIC_API_KEY` e `ANTHROPIC_AUTH_TOKEN` do ambiente dessas sessões, então elas usam o seu login, não uma chave de API. Em macOS e Linux esses botões ficam escondidos.
 
 ![Diálogo Nova sessão com projeto, nome, prompt inicial, modelo e effort](imagens/06-nova-sessao-pt.png)
+
+### Acompanhar o trabalho
+
+- **Computador do agente:** clique num monitor para ler os pedidos, as respostas e as ferramentas daquele agente, atualizados ao vivo. É um resumo do que o escritório recebe, não a tela do app do Claude.
+- **Painel do Gerente de Projeto:** o clique no monitor da mesa do Gerente mostra a equipe, o que espera por você, os cards em andamento e em revisão e o contexto de cada sessão.
+- **Cota do Claude:** um gráfico na sala de vidro mostra o uso das 5 horas e da semana, um anel para cada. A cor muda com o uso, e um símbolo aparece em atenção e em crítico. Clique para ver quando renovam. Até chegar a primeira leitura, aparece **Indisponível**.
+- **Nomes:** use **Renomear** no painel do agente para dar o seu nome a uma sessão ou sub-agente.
+
+### Deixar do seu jeito
+
+No escritório ao vivo:
+
+- **Aparência:** o botão **Aparência**, no painel do agente, muda cores, cabelo e acessório, só para aquela sessão ou para todo agente do mesmo perfil. No Elenco, o guarda-roupa define a aparência padrão de cada perfil ou papel.
+- **Papéis e ilhas:** crie os seus papéis no Elenco (até 12). Um papel pode ter uma ilha de mesas própria (cabem 4), que também se cria e apaga no modo edição.
+
+![Editor de aparência: prévia grande do personagem ao lado das opções de cores, cabelo e acessório](imagens/08-aparencia-pt.png)
 
 ### Kanban opcional (GitHub Project)
 
@@ -125,11 +143,13 @@ Para limitar o acesso, crie um token dedicado (PAT clássico) e passe-o na vari�
 - Criar e editar issues pelo quadro exige também `public_repo` (repositório público) ou `repo` (privado).
 - Repositório privado exige `repo` até para ler as issues.
 
+No quadro, **Buscar card** filtra enquanto você digita, **Novo card** cria um, e o card focado pode ser movido pelo teclado (**M** ou **Alt+←/→**).
+
 `/card 15` vincula a sessão ao card #15 do quadro; `/card 0` (ou `/card none`) desvincula.
 
 ### Perfis de agentes
 
-O plugin traz 6 perfis, que viram os tipos `escritorio-agentes:office-*`. O botão **🎭 Elenco** mostra os perfis disponíveis no projeto.
+O plugin traz 6 perfis, que viram os tipos `escritorio-agentes:office-*`. No escritório ao vivo, o botão **🎭 Elenco** mostra os perfis disponíveis no projeto, inclusive os dos seus plugins instalados.
 
 | Perfil | Papel | Modelo | Ferramentas |
 |---|---|---|---|
@@ -139,6 +159,8 @@ O plugin traz 6 perfis, que viram os tipos `escritorio-agentes:office-*`. O bot�
 | `office-dev-back` | back-end | Sonnet | leitura, edição e Bash |
 | `office-qa` | QA | Sonnet | leitura e Bash (sem edição) |
 | `office-devops` | DevOps | Sonnet | leitura, edição e Bash |
+
+Ali você também cria os seus perfis, por **Novo perfil** (formulário) ou **Criar com perguntas**. O arquivo inteiro aparece antes de ser gravado em `.claude/agents/` do projeto ou em `~/.claude/agents/`, e um arquivo que já existe nunca é sobrescrito.
 
 Referência completa das ferramentas e dos comandos: [plugin/README.pt-BR.md](plugin/README.pt-BR.md).
 
@@ -279,7 +301,7 @@ Siga a ordem: o servidor precisa parar **antes** do uninstall, porque ele contin
    claude plugin marketplace remove escritorio-agentes
    ```
 
-3. **Apague a pasta de dados `~/.escritorio-agentes/`.** Ela guarda o `token` de acesso ao servidor local, o `cwds.json` (as pastas de trabalho lembradas), os papéis (quem é o Gerente de Projeto), os vínculos com Projects do GitHub, o cache do Kanban de cada projeto (títulos, descrições e responsáveis dos cards) e, se existirem, cópias de segurança. Nada ali expira sozinho. Detalhes em [PRIVACIDADE.md](PRIVACIDADE.md).
+3. **Apague a pasta de dados `~/.escritorio-agentes/`.** Ela guarda o `token` de acesso ao servidor local, o `cwds.json` (as pastas de trabalho lembradas), os papéis (quem é o Gerente de Projeto), os vínculos com Projects do GitHub, o cache do Kanban de cada projeto (títulos, descrições e responsáveis dos cards), os seus papéis, as aparências e os nomes dos personagens, os pedidos de sessão na fila (com o prompt inteiro) e, se existirem, cópias de segurança. Nada ali expira sozinho. Detalhes em [PRIVACIDADE.md](PRIVACIDADE.md).
 
    PowerShell (Windows):
 

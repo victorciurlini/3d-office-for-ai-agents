@@ -12,7 +12,13 @@ The folder is `~/.escritorio-agentes/` (or the one the `ESCRITORIO_DIR` variable
 |---|---|
 | `token` | The access token for the local server (64 hexadecimal characters, generated on first run). Whoever has it controls your sessions, so don't share it. |
 | `roles.json` | Which session is each project's Project Manager (project key and session id). |
+| `session-queue.json` | Queued session requests (name, whole prompt, model, effort, folder, context and state). Up to 200, finished ones drop first. |
 | `profile-roles.json` | The role you pinned for each agent profile. |
+| `session-titles.json` | The name you gave each lead session (project key, session id and name), at most 500. |
+| `agent-names.json` | The names you give to sub-agents: by project, by session and agent id (while the sub-agent runs) or by agent profile. |
+| `appearance.json` | The looks you choose for the characters (colors, hair style and accessory from a fixed list): by session and agent id, by agent profile or by role. |
+| `custom-roles.json` | The roles you create (identifier, names in both languages, abbreviation, color and desk zone), at most 12. |
+| `session-roles.json` | The sessions marked as Product Owner: project key and session ids, up to 200. |
 | `cwds.json` | Up to 5 working folders per project (the most recent), used to find the Kanban repository after the server restarts. |
 | `projects.json` | The GitHub Project linked to each project (owner, type, number, repository) or the choice to use only the local board, and the preference to move cards automatically. |
 | `boards/<key>.json` | Each project's Kanban cache. It holds the link to the Project and the field ids; the columns and options; the cards (title, column, status, role, agent, lead, Dev, QA, assignees, type, number, address, repository, state, labels, and linked PRs); the local cards, with the description (up to 2000 characters); the link between session and card; the hidden cards; the PRs already seen as merged; the queue of pending writes (move, role, agent); and the offline state. |
@@ -20,12 +26,16 @@ The folder is `~/.escritorio-agentes/` (or the one the `ESCRITORIO_DIR` variable
 
 The server does not write prompts, events, questions, or instructions to disk.
 
+Outside that folder, the server writes only when you confirm **Create file** in the Cast's **New profile** dialog: the agent profile (`<name>.md`, with the text you typed) in `.claude/agents/` of the project folder or in `~/.claude/agents/`. An existing file is never overwritten.
+
 ## What stays only in the server's memory
 
 - The last 5 prompts of each session, cut at 8000 characters, and the subagents' prompts, cut at 16000.
 - Recent events (tools, sessions, agents), at most 500 per project, and up to 60 agents per session.
 - The agent's conversation (the narration between tools and the final answer of each turn), cut at 2000 characters, at most 150 messages per project, separate from the events. The plugin reads it from the session's local transcript, without calling the model, and the text only goes to the local server; it never goes to a log or to disk.
 - Pending questions, permissions, and instructions. Each question expires within 24 hours.
+- The cast: name, description, model, and tools of the agent profiles (`.md`) from the project, your user, the office plugin, and enabled installed plugins. To find the latter, the plugin runs `claude plugin list --json` (read-only) when the session starts and reads only each one's `agents/` folder. The profiles' prompt body is not sent.
+- The 5-hour and weekly quota of your account: only the percentage used, the renewal time and the time of the reading, only in the memory of the local server, gone when it stops. No plan, amount of money, email or account identifier.
 
 All of this is lost when the server stops, including when it exits on its own for being idle (by default, after 60 minutes with no live sessions and no open browsers; the `ESCRITORIO_IDLE_EXIT_MIN` variable changes that period).
 
@@ -36,7 +46,12 @@ The `/escritorio` command writes an HTML shortcut to `offices/` inside the insta
 ## In the browser
 
 - The tab's `sessionStorage`: holds the token while the tab is open, under the key `esc-token`. Closing the tab erases it. The page also removes `#token=` from the address as soon as it reads it.
-- `localStorage`: holds the office's furniture layout (key `escritorio-agentes.layout.v1`, one per project). It has no token and no session content.
+- `localStorage`: holds only screen preferences. It has no token and no session content.
+  - `escritorio-agentes.layout.v1`: furniture layout (one key per project).
+  - `escritorio-agentes.guia.v1`: records that you have seen the first-run guide.
+  - `escritorio.idioma`: chosen language (PT or EN).
+  - `escritorio.feedFiltro`: live activity filter (Conversation, Commands or All).
+  - `escritorio.lancadorEscolha`: last model and effort picked in "New session".
 
 ## What leaves the machine
 
@@ -51,5 +66,5 @@ There is no CDN: Three.js is embedded in the page. There is no telemetry or anal
 
 1. Stop the server (or wait for it to exit when idle).
 2. Delete the `~/.escritorio-agentes/` folder. This removes the token, the roles, the remembered folders, the links, the cached boards, and the backups. A new token is generated on the next run.
-3. If you want, delete the `offices/` shortcuts from the plugin's folder and the browser's `localStorage` (furniture layout) for `127.0.0.1:37821`.
+3. If you want, delete the `offices/` shortcuts from the plugin's folder and the browser's `localStorage` (the preferences listed under "In the browser") for `127.0.0.1:37821`.
 4. To uninstall the plugin: `claude plugin uninstall escritorio-agentes@escritorio-agentes`.
