@@ -1,0 +1,131 @@
+/* Paleta do produto (src/styles.css): papel, tinta, terracota e as cores de estado dos crachás. Só fontes do sistema. */
+:root {
+  --tinta: #3a2c25; --suave: #5f5048; --papel: #fffaf3; --piso: #f7e8d4; --linha: rgba(120, 85, 60, 0.24);
+  --acento: #a8451f; --ok: #2f9e6b; --aviso: #e0900f; --foco: #2563eb;
+  --sombra: 0 6px 24px rgba(92, 60, 40, 0.16), 0 1px 3px rgba(92, 60, 40, 0.1); --raio: 16px;
+  color-scheme: light;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--piso); color: var(--tinta); font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: break-word; }
+h1, h2, h3, p, ul, ol, figure, pre { margin: 0; }
+h1, h2, h3 { line-height: 1.12; letter-spacing: -0.015em; }
+a { color: var(--acento); text-underline-offset: 0.18em; }
+:focus-visible { outline: 3px solid var(--foco); outline-offset: 3px; }
+code { font-family: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; font-size: 0.92em; }
+img { display: block; max-width: 100%; height: auto; }
+
+.pular { position: absolute; left: 8px; top: -80px; padding: 10px 14px; background: var(--papel); border-radius: 8px; z-index: 3; }
+.pular:focus { top: 8px; }
+.topo, main, footer { width: min(100% - 32px, 1600px); margin-inline: auto; }
+.topo { display: flex; justify-content: flex-end; gap: 12px; }
+.idioma { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 6px; font-weight: 650; }
+
+/* Primeira tela: no celular, na ordem do HTML; no computador, texto à esquerda e o escritório grande à direita. */
+.abertura { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; grid-template-areas: "apresenta" "vitrine" "comando" "nota"; }
+.apresenta { grid-area: apresenta; }
+h1 { font-size: min(clamp(2.6rem, 1.4rem + 5vw, 4.5rem), 15vw); font-weight: 850; letter-spacing: -0.035em; line-height: 0.98; color: var(--acento); }
+.frase { margin-top: 14px; font-size: clamp(1.05rem, 0.95rem + 0.45vw, 1.3rem); line-height: 1.4; max-width: 34ch; }
+.sistemas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding: 0; list-style: none; }
+
+/* O crachá do escritório: pílula de papel com o ponto de estado. */
+.cracha { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; background: var(--papel); border: 1px solid var(--linha); border-radius: 999px; box-shadow: 0 2px 8px rgba(92, 60, 40, 0.12); font-size: 0.82rem; font-weight: 650; }
+.cracha::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--cor); }
+
+.acao { margin-top: 16px; }
+.botao { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; background: var(--acento); color: #fff; border-radius: 999px; font-weight: 700; font-size: 1.05rem; text-decoration: none; box-shadow: var(--sombra); }
+.botao:hover { background: #8d3818; }
+.sistemas .curto { display: none; }
+.nota { grid-area: nota; font-size: 0.88rem; color: var(--suave); max-width: 44ch; }
+
+/* a caixa de pausa vem antes da imagem no HTML (o CSS precisa disso) e aparece embaixo dela */
+.vitrine { grid-area: vitrine; min-width: 0; align-self: start; display: flex; flex-direction: column-reverse; align-items: flex-start; }
+.quadro { width: 100%; }
+.quadro { position: relative; border-radius: var(--raio); overflow: hidden; box-shadow: var(--sombra); background: var(--papel) center / cover no-repeat; }
+.quadro img { width: 100%; }
+/* Pausa sem JavaScript: a imagem parada cobre a animação. */
+.quadro .parada { position: absolute; inset: 0; display: none; }
+.quadro .parada img { height: 100%; object-fit: cover; }
+.pausa { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 0.9rem; color: var(--suave); cursor: pointer; }
+.pausa input { width: 20px; height: 20px; accent-color: var(--acento); }
+.pausa:has(input:checked) + .quadro .parada { display: block; }
+@media (prefers-reduced-motion: reduce) { .pausa { display: none; } }
+
+.comando { grid-area: comando; min-width: 0; align-self: start; }
+.comando-topo { margin-bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.comando h2 { font-size: 1.05rem; }
+.copiar { min-height: 44px; min-width: 88px; padding: 0 18px; border: 1px solid var(--linha); border-radius: 999px; background: var(--papel); color: var(--tinta); font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.copiar[hidden] { display: none; }
+pre { padding: 12px 14px; background: var(--tinta); color: #fff3e6; border-radius: 12px; white-space: pre-wrap; font-size: 0.75rem; line-height: 1.7; }
+pre code { font-size: 1em; }
+pre .linha { display: block; padding-left: 2ch; text-indent: -2ch; }
+/* quebra entre palavras; só parte uma palavra quando ela sozinha não cabe (texto ampliado) */
+pre .palavra { display: inline-block; max-width: 100%; text-indent: 0; overflow-wrap: anywhere; vertical-align: top; }
+.retorno { min-height: 1.5em; font-size: 0.88rem; color: var(--suave); }
+
+/* Os recursos ficam ligados pela linha tracejada que, no escritório, liga o líder aos sub-agentes. */
+.uso { margin-top: 72px; }
+h2 { font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.1rem); }
+.bloco { display: grid; gap: 16px; margin-top: 8px; padding: 28px 0 12px 26px; border-left: 2px dashed rgba(120, 85, 60, 0.45); position: relative; }
+.bloco .cracha { justify-self: start; position: relative; margin-left: -40px; }
+.bloco h3 { margin-top: 12px; font-size: 1.35rem; }
+.bloco p { margin-top: 8px; max-width: 46ch; }
+.bloco a { display: block; border-radius: var(--raio); }
+.bloco img { border-radius: var(--raio); box-shadow: var(--sombra); background: var(--papel); }
+
+.fichas { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 64px; }
+.ficha { margin-top: 64px; max-width: 70ch; min-width: 0; }
+.ficha p > a:only-child { display: inline-flex; align-items: center; min-height: 44px; }
+.ficha h3 { margin-top: 24px; font-size: 1.1rem; }
+.ficha p, .ficha ul, .ficha ol { margin-top: 12px; }
+.ficha ul, .ficha ol { padding-left: 1.3em; }
+.ficha li + li { margin-top: 6px; }
+.ficha .links { list-style: none; padding: 0; display: flex; flex-wrap: wrap; column-gap: 24px; }
+.ficha .links li { margin: 0; }
+.ficha .links a { display: inline-flex; align-items: center; min-height: 44px; }
+.num-versao { font-weight: 700; }
+footer { margin-top: 64px; padding: 24px 0 40px; border-top: 1px solid var(--linha); color: var(--suave); font-size: 0.9rem; }
+footer p { max-width: 70ch; }
+
+@media (min-width: 900px) {
+  .topo, main, footer { width: min(100% - 64px, 1600px); }
+  .nota { margin-top: -6px; }
+  .abertura { grid-template-columns: minmax(360px, 5fr) minmax(0, 8fr); column-gap: 40px; row-gap: 14px; grid-template-areas: "apresenta vitrine" "nota vitrine" "comando vitrine"; grid-template-rows: auto auto 1fr; }
+  h1 { font-size: clamp(2.8rem, 4.4vw, 4.5rem); }
+  .vitrine { margin-top: 8px; }
+  .fichas { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .fichas > .ficha:first-child { grid-row: span 2; }
+  .bloco { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); column-gap: 40px; align-items: center; }
+}
+/* no celular a imagem inteira fica ilegível: mostra o trecho que importa (posição e escala por bloco, em textos.mjs) */
+@media (max-width: 600px) {
+  .bloco a { aspect-ratio: var(--razao); overflow: hidden; box-shadow: var(--sombra); background: var(--papel); }
+  .bloco img { width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: var(--pos); transform: scale(var(--zoom)); transform-origin: var(--pos); border-radius: 0; box-shadow: none; }
+}
+/* de 1100 px para cima a coluna do texto cabe o comando mais comprido numa linha */
+@media (min-width: 1100px) {
+  .abertura { grid-template-columns: minmax(528px, 5fr) minmax(0, 8fr); }
+}
+
+/* celular em pé e deitado: avisos curtos numa linha e a pausa por cima do canto da imagem, para tudo caber sem rolar */
+@media (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
+  .sistemas { gap: 6px; margin-top: 12px; }
+  .sistemas .longo { display: none; }
+  .sistemas .curto { display: inline; }
+  .sistemas .cracha { font-size: 0.75rem; gap: 6px; padding: 3px 9px; }
+  .acao { margin-top: 12px; }
+  .vitrine { position: relative; }
+  .pausa { position: absolute; left: 8px; top: 8px; z-index: 2; min-height: 44px; padding: 0 12px; gap: 8px; background: var(--papel); border: 1px solid var(--linha); border-radius: 999px; box-shadow: var(--sombra); font-size: 0.8rem; color: var(--tinta); }
+}
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) {
+  .abertura { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; row-gap: 10px; grid-template-areas: "apresenta vitrine" "nota vitrine" "comando vitrine"; grid-template-rows: auto auto 1fr; }
+  h1 { font-size: 2.2rem; }
+  .frase { margin-top: 8px; font-size: 1rem; }
+  .nota { margin-top: 0; }
+  .vitrine { margin-top: 0; align-self: start; }
+}
+@media (forced-colors: active) {
+  .botao { border: 2px solid LinkText; }
+  .cracha::before { background: CanvasText; forced-color-adjust: none; }
+  pre { border: 1px solid CanvasText; }
+}

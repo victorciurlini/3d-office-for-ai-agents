@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escritório de Agentes: um escritório 3D para os seus agentes de código</title>
+<meta name="description" content="Um escritório 3D no navegador que mostra, em tempo real, o que as suas sessões e sub-agentes do Claude Code estão fazendo. Veja a demo e instale o plugin.">
+<link rel="canonical" href="https://victorciurlini.github.io/3d-office-for-ai-agents/pt/">
+<link rel="alternate" hreflang="en" href="https://victorciurlini.github.io/3d-office-for-ai-agents/">
+<link rel="alternate" hreflang="pt-BR" href="https://victorciurlini.github.io/3d-office-for-ai-agents/pt/">
+<link rel="alternate" hreflang="x-default" href="https://victorciurlini.github.io/3d-office-for-ai-agents/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Escritório de Agentes">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="Escritório de Agentes: um escritório 3D para os seus agentes de código">
+<meta property="og:description" content="Um escritório 3D no navegador que mostra, em tempo real, o que as suas sessões e sub-agentes do Claude Code estão fazendo. Veja a demo e instale o plugin.">
+<meta property="og:url" content="https://victorciurlini.github.io/3d-office-for-ai-agents/pt/">
+<meta property="og:image" content="https://victorciurlini.github.io/3d-office-for-ai-agents/midia/compartilhar-pt.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Escritório de Agentes: escritório 3D com sessões e sub-agentes de código nas mesas">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Escritório de Agentes: um escritório 3D para os seus agentes de código">
+<meta name="twitter:description" content="Um escritório 3D no navegador que mostra, em tempo real, o que as suas sessões e sub-agentes do Claude Code estão fazendo. Veja a demo e instale o plugin.">
+<meta name="twitter:image" content="https://victorciurlini.github.io/3d-office-for-ai-agents/midia/compartilhar-pt.jpg">
+<meta name="twitter:image:alt" content="Escritório de Agentes: escritório 3D com sessões e sub-agentes de código nas mesas">
+<meta name="theme-color" content="#f7e8d4">
+<link rel="icon" type="image/svg+xml" href="../icone.svg">
+<link rel="stylesheet" href="../estilo.css">
+<style>.quadro{background-image:url('../midia/demo-pt.jpg')}@media (max-width: 600px){.quadro{background-image:url('../midia/demo-pt-cel.jpg')}}</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Escritório de Agentes","description":"Um escritório 3D no navegador que mostra, em tempo real, o que as suas sessões e sub-agentes do Claude Code estão fazendo. Veja a demo e instale o plugin.","url":"https://victorciurlini.github.io/3d-office-for-ai-agents/pt/","inLanguage":"pt-BR","applicationCategory":"DeveloperApplication","operatingSystem":"Windows","softwareVersion":"1.3.0","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://github.com/victorciurlini/3d-office-for-ai-agents/blob/main/LICENSE","image":"https://victorciurlini.github.io/3d-office-for-ai-agents/midia/compartilhar-pt.jpg"}</script>
+</head>
+<body>
+<a class="pular" href="#conteudo">Ir para o conteúdo</a>
+<header class="topo">
+  <a class="idioma" href="https://github.com/victorciurlini/3d-office-for-ai-agents">GitHub</a>
+  <a class="idioma" href="../" lang="en" hreflang="en">English</a>
+</header>
+<main id="conteudo">
+  <div class="abertura">
+    <div class="apresenta">
+      <h1>Escritório de Agentes</h1>
+      <p class="frase">Um escritório 3D no navegador que mostra, em tempo real, o que as suas sessões e sub-agentes do Claude Code estão fazendo.</p>
+      <ul class="sistemas">
+        <li class="cracha" style="--cor:var(--ok)"><span class="longo">O Windows é o sistema suportado</span><span class="curto">Windows: suportado</span></li>
+        <li class="cracha" style="--cor:var(--aviso)"><span class="longo">macOS e Linux são experimentais</span><span class="curto">macOS/Linux: experimentais</span></li>
+      </ul>
+      <p class="acao"><a class="botao" href="../demo/" data-idioma="pt">Abrir a demo</a></p>
+    </div>
+    <figure class="vitrine">
+      <label class="pausa"><input type="checkbox"> Pausar a animação</label>
+      <div class="quadro"><picture><source media="(max-width: 600px) and (prefers-reduced-motion: no-preference)" type="image/webp" srcset="../midia/demo-pt-cel.webp" width="720" height="540"><source media="(max-width: 600px)" srcset="../midia/demo-pt-cel.jpg" width="880" height="660"><source media="(prefers-reduced-motion: no-preference)" type="image/webp" srcset="../midia/demo-pt.webp" width="960" height="540"><img src="../midia/demo-pt.jpg" alt="O escritório em 3D: agentes com crachás nas mesas, ao lado de um quadro Kanban e de uma sala de vidro." width="1280" height="720" fetchpriority="high"></picture><picture class="parada"><source media="(max-width: 600px)" srcset="../midia/demo-pt-cel.jpg" width="880" height="660"><img src="../midia/demo-pt.jpg" alt="" width="1280" height="720"></picture></div>
+    </figure>
+    <section class="comando" aria-labelledby="t-instalar">
+      <div class="comando-topo">
+        <h2 id="t-instalar">Instalação</h2>
+        <button type="button" class="copiar" aria-label="Copiar os comandos de instalação" data-ok="Comandos copiados." data-falha="Não deu para copiar. Selecione os comandos e copie à mão." hidden>Copiar</button>
+      </div>
+      <pre tabindex="0" aria-label="Comandos de instalação"><code id="comandos"><span class="linha"><span class="palavra">claude</span> <span class="palavra">plugin</span> <span class="palavra">marketplace</span> <span class="palavra">add</span> <span class="palavra">victorciurlini/3d-office-for-ai-agents</span>
+</span><span class="linha"><span class="palavra">claude</span> <span class="palavra">plugin</span> <span class="palavra">install</span> <span class="palavra">escritorio-agentes@escritorio-agentes</span>
+</span></code></pre>
+      <p class="retorno" role="status" aria-live="polite"></p>
+    </section>
+    <p class="nota">A demo é uma simulação local: nada nela vem de sessões reais. Ela é melhor numa tela de computador.</p>
+  </div>
+
+  <section class="uso" aria-labelledby="t-uso">
+    <h2 id="t-uso">O que dá para fazer nele</h2>
+    <article class="bloco" aria-labelledby="b0">
+      <div><span class="cracha" style="--cor:#e0900f">Esperando você</span><h3 id="b0">Responda pela sala de vidro</h3><p>Perguntas, pedidos de permissão e decisões das sessões aparecem junto do personagem que pediu, e também no chat. Vale a primeira resposta.</p></div>
+      <a href="../imagens/03-sala-de-vidro-pt.png" style="--razao:510 / 340;--pos:50.0% 38.4%;--zoom:2.647" aria-label="Abrir a imagem em tamanho real: Responda pela sala de vidro"><img src="../imagens/03-sala-de-vidro-pt.png" alt="Sala de vidro: um pedido de permissão com Permitir e Negar. A imagem inteira mostra também uma pergunta e uma decisão." width="1600" height="900" loading="lazy" decoding="async" fetchpriority="low"></a>
+    </article>
+    <article class="bloco" aria-labelledby="b1">
+      <div><span class="cracha" style="--cor:#8b5cf6">Sessões e sub-agentes</span><h3 id="b1">Abra qualquer agente</h3><p>Cada sessão e sub-agente é um personagem com crachá de função e de modelo. Clique num deles para ver a atividade ao vivo. No caso de uma sessão, o painel também mostra o contexto usado e deixa mandar uma instrução.</p></div>
+      <a href="../imagens/05-painel-agente-pt.png" style="--razao:404 / 456;--pos:100.0% 83.7%;--zoom:2.807" aria-label="Abrir a imagem em tamanho real: Abra qualquer agente"><img src="../imagens/05-painel-agente-pt.png" alt="O painel de um agente no escritório, com contexto usado, atividade ao vivo e campo de instrução." width="1600" height="1280" loading="lazy" decoding="async" fetchpriority="low"></a>
+    </article>
+    <article class="bloco" aria-labelledby="b2">
+      <div><span class="cracha" style="--cor:#2f9e6b">Opcional</span><h3 id="b2">Deixe o quadro à vista</h3><p>Com o GitHub conectado, o escritório mostra o GitHub Project do repositório como quadro Kanban. Sem credencial do GitHub, o quadro fica local. A imagem usa dados fictícios.</p></div>
+      <a href="../imagens/04-kanban-pt.png" style="--razao:500 / 375;--pos:27.5% 29.0%;--zoom:1.92" aria-label="Abrir a imagem em tamanho real: Deixe o quadro à vista"><img src="../imagens/04-kanban-pt.png" alt="Cards nas colunas de um GitHub Project no quadro Kanban." width="1600" height="720" loading="lazy" decoding="async" fetchpriority="low"></a>
+    </article>
+    <article class="bloco" aria-labelledby="b3">
+      <div><span class="cracha" style="--cor:#c4552b">Só no Windows</span><h3 id="b3">Abra uma sessão nova</h3><p>Nova sessão abre uma janela de terminal com o Claude na pasta de um projeto, com o seu prompt inicial. Nada abre antes de você clicar em Abrir sessão.</p></div>
+      <a href="../imagens/06-nova-sessao-pt.png" style="--razao:540 / 576;--pos:50.0% 47.5%;--zoom:1.562" aria-label="Abrir a imagem em tamanho real: Abra uma sessão nova"><img src="../imagens/06-nova-sessao-pt.png" alt="Diálogo Nova sessão com projeto, nome, prompt inicial, modelo e effort." width="1600" height="900" loading="lazy" decoding="async" fetchpriority="low"></a>
+    </article>
+    <article class="bloco" aria-labelledby="b4">
+      <div><span class="cracha" style="--cor:#06b6d4">Escritório ao vivo</span><h3 id="b4">Reconheça cada agente</h3><p>O botão Aparência, no painel do agente, muda cores, cabelo e acessório, só para aquela sessão ou para todo agente do mesmo perfil.</p></div>
+      <a href="../imagens/08-aparencia-pt.png" style="--razao:764 / 680;--pos:50.0% 37.3%;--zoom:1.324" aria-label="Abrir a imagem em tamanho real: Reconheça cada agente"><img src="../imagens/08-aparencia-pt.png" alt="Editor de aparência: prévia grande do personagem ao lado das opções de cores, cabelo e acessório." width="1600" height="900" loading="lazy" decoding="async" fetchpriority="low"></a>
+    </article>
+  </section>
+
+  <div class="fichas">
+  <section class="ficha" aria-labelledby="t-completa">
+    <h2 id="t-completa">Como instalar</h2>
+    <p><a href="#t-instalar">Os dois comandos estão no alto desta página.</a></p>
+    <h3>Depois</h3>
+    <ol><li>Abra uma sessão nova do Claude Code ou rode <code>/reload-plugins</code>.</li><li>Rode <code>/escritorio</code> ou clique em <strong>Abrir escritório</strong>, acima do campo de mensagem.</li><li>O escritório abre no navegador, no projeto daquela sessão.</li></ol>
+    <h3>Requisitos</h3>
+    <ul><li>O Windows é o sistema suportado. macOS e Linux são experimentais, e o lançador de sessões existe só no Windows.</li><li>Claude Code 2.1.275 ou mais novo, com suporte a plugins.</li><li>Node.js 18 ou mais novo, no PATH.</li><li>Qualquer navegador atual.</li></ul>
+  </section>
+
+  <section class="ficha" aria-labelledby="t-privacidade">
+    <h2 id="t-privacidade">Privacidade</h2>
+    <p>O servidor local só aceita conexões de <code>127.0.0.1</code> e exige um token. Não há telemetria e nada é enviado a servidores do projeto; a internet só é usada pelo Kanban opcional do GitHub e pela checagem de versão nova.</p>
+    <p><a href="https://github.com/victorciurlini/3d-office-for-ai-agents/blob/main/PRIVACIDADE.md">Leia o que é gravado e o que sai da máquina</a></p>
+  </section>
+
+  <section class="ficha" aria-labelledby="t-projeto">
+    <h2 id="t-projeto">O projeto</h2>
+    <p>Versão <span class="num-versao">1.3.0</span></p>
+    <ul class="links">
+      <li><a href="https://github.com/victorciurlini/3d-office-for-ai-agents">Código no GitHub</a></li>
+      <li><a href="https://github.com/victorciurlini/3d-office-for-ai-agents/blob/main/CHANGELOG.pt-BR.md">Mudanças por versão</a></li>
+      <li><a href="../LICENSE.txt">Licença MIT</a></li>
+      <li><a href="../NOTICE.txt">Avisos de terceiros</a></li>
+      <li><a href="../THREE-LICENSE.txt">Licença do Three.js</a></li>
+    </ul>
+  </section>
+  </div>
+</main>
+<footer>
+  <p>Projeto independente. Não é afiliado, patrocinado nem aprovado pela Anthropic. “Claude” e “Claude Code” são marcas da Anthropic.</p>
+</footer>
+<script src="../pagina.js"></script>
+</body>
+</html>

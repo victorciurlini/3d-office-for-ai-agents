@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Office: a 3D workspace for your coding agents</title>
+<meta name="description" content="A 3D office in your browser that shows, in real time, what your Claude Code sessions and subagents are doing. Try the demo, then install the plugin.">
+<link rel="canonical" href="https://victorciurlini.github.io/3d-office-for-ai-agents/">
+<link rel="alternate" hreflang="en" href="https://victorciurlini.github.io/3d-office-for-ai-agents/">
+<link rel="alternate" hreflang="pt-BR" href="https://victorciurlini.github.io/3d-office-for-ai-agents/pt/">
+<link rel="alternate" hreflang="x-default" href="https://victorciurlini.github.io/3d-office-for-ai-agents/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Office">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Office: a 3D workspace for your coding agents">
+<meta property="og:description" content="A 3D office in your browser that shows, in real time, what your Claude Code sessions and subagents are doing. Try the demo, then install the plugin.">
+<meta property="og:url" content="https://victorciurlini.github.io/3d-office-for-ai-agents/">
+<meta property="og:image" content="https://victorciurlini.github.io/3d-office-for-ai-agents/midia/compartilhar-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Office: a 3D workspace showing coding sessions and subagents at their desks">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Office: a 3D workspace for your coding agents">
+<meta name="twitter:description" content="A 3D office in your browser that shows, in real time, what your Claude Code sessions and subagents are doing. Try the demo, then install the plugin.">
+<meta name="twitter:image" content="https://victorciurlini.github.io/3d-office-for-ai-agents/midia/compartilhar-en.jpg">
+<meta name="twitter:image:alt" content="Office: a 3D workspace showing coding sessions and subagents at their desks">
+<meta name="theme-color" content="#f7e8d4">
+<link rel="icon" type="image/svg+xml" href="icone.svg">
+<link rel="stylesheet" href="estilo.css">
+<style>.quadro{background-image:url('midia/demo-en.jpg')}@media (max-width: 600px){.quadro{background-image:url('midia/demo-en-cel.jpg')}}</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Office","description":"A 3D office in your browser that shows, in real time, what your Claude Code sessions and subagents are doing. Try the demo, then install the plugin.","url":"https://victorciurlini.github.io/3d-office-for-ai-agents/","inLanguage":"en","applicationCategory":"DeveloperApplication","operatingSystem":"Windows","softwareVersion":"1.3.0","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://github.com/victorciurlini/3d-office-for-ai-agents/blob/main/LICENSE","image":"https://victorciurlini.github.io/3d-office-for-ai-agents/midia/compartilhar-en.jpg"}</script>
+</head>
+<body>
+<a class="pular" href="#conteudo">Skip to content</a>
+<header class="topo">
+  <a class="idioma" href="https://github.com/victorciurlini/3d-office-for-ai-agents">GitHub</a>
+  <a class="idioma" href="pt/" lang="pt-BR" hreflang="pt-BR">Português</a>
+</header>
+<main id="conteudo">
+  <div class="abertura">
+    <div class="apresenta">
+      <h1>Office</h1>
+      <p class="frase">A 3D office in your browser that shows, in real time, what your Claude Code sessions and subagents are doing.</p>
+      <ul class="sistemas">
+        <li class="cracha" style="--cor:var(--ok)"><span class="longo">Windows is the supported system</span><span class="curto">Windows: supported</span></li>
+        <li class="cracha" style="--cor:var(--aviso)"><span class="longo">macOS and Linux are experimental</span><span class="curto">macOS, Linux: experimental</span></li>
+      </ul>
+      <p class="acao"><a class="botao" href="demo/" data-idioma="en">Try the demo</a></p>
+    </div>
+    <figure class="vitrine">
+      <label class="pausa"><input type="checkbox"> Pause the animation</label>
+      <div class="quadro"><picture><source media="(max-width: 600px) and (prefers-reduced-motion: no-preference)" type="image/webp" srcset="midia/demo-en-cel.webp" width="720" height="540"><source media="(max-width: 600px)" srcset="midia/demo-en-cel.jpg" width="880" height="660"><source media="(prefers-reduced-motion: no-preference)" type="image/webp" srcset="midia/demo-en.webp" width="960" height="540"><img src="midia/demo-en.jpg" alt="The office in 3D: agents with name badges sit at desks, next to a Kanban board and a glass room." width="1280" height="720" fetchpriority="high"></picture><picture class="parada"><source media="(max-width: 600px)" srcset="midia/demo-en-cel.jpg" width="880" height="660"><img src="midia/demo-en.jpg" alt="" width="1280" height="720"></picture></div>
+    </figure>
+    <section class="comando" aria-labelledby="t-instalar">
+      <div class="comando-topo">
+        <h2 id="t-instalar">Install</h2>
+        <button type="button" class="copiar" aria-label="Copy the installation commands" data-ok="Commands copied." data-falha="Could not copy. Select the commands and copy them by hand." hidden>Copy</button>
+      </div>
+      <pre tabindex="0" aria-label="Installation commands"><code id="comandos"><span class="linha"><span class="palavra">claude</span> <span class="palavra">plugin</span> <span class="palavra">marketplace</span> <span class="palavra">add</span> <span class="palavra">victorciurlini/3d-office-for-ai-agents</span>
+</span><span class="linha"><span class="palavra">claude</span> <span class="palavra">plugin</span> <span class="palavra">install</span> <span class="palavra">escritorio-agentes@escritorio-agentes</span>
+</span></code></pre>
+      <p class="retorno" role="status" aria-live="polite"></p>
+    </section>
+    <p class="nota">The demo is a local simulation: nothing in it comes from real sessions. It works best on a computer screen.</p>
+  </div>
+
+  <section class="uso" aria-labelledby="t-uso">
+    <h2 id="t-uso">What you can do in it</h2>
+    <article class="bloco" aria-labelledby="b0">
+      <div><span class="cracha" style="--cor:#e0900f">Waiting for you</span><h3 id="b0">Answer from the glass room</h3><p>Questions, permission requests and decisions from your sessions appear next to the character that asked, and in the chat. The first answer wins.</p></div>
+      <a href="imagens/03-sala-de-vidro.png" style="--razao:510 / 340;--pos:50.0% 38.4%;--zoom:2.647" aria-label="Open the full-size picture: Answer from the glass room"><img src="imagens/03-sala-de-vidro.png" alt="Glass room: a permission request with Allow and Deny. The full picture also shows a question and a decision." width="1600" height="900" loading="lazy" decoding="async" fetchpriority="low"></a>
+    </article>
+    <article class="bloco" aria-labelledby="b1">
+      <div><span class="cracha" style="--cor:#8b5cf6">Sessions and subagents</span><h3 id="b1">Open any agent</h3><p>Each session and subagent is a character with a role badge and a model badge. Click one to see its live activity. For a session, the panel also shows the context it has used and lets you send it an instruction.</p></div>
+      <a href="imagens/05-painel-agente.png" style="--razao:404 / 456;--pos:100.0% 83.7%;--zoom:2.807" aria-label="Open the full-size picture: Open any agent"><img src="imagens/05-painel-agente.png" alt="The side panel of one agent in the office, with context usage, live activity and an instruction field." width="1600" height="1280" loading="lazy" decoding="async" fetchpriority="low"></a>
+    </article>
+    <article class="bloco" aria-labelledby="b2">
+      <div><span class="cracha" style="--cor:#2f9e6b">Optional</span><h3 id="b2">Keep the board in view</h3><p>Connect GitHub and the office shows the repository’s GitHub Project as a Kanban board. Without GitHub credentials, the board stays local. The picture uses sample data.</p></div>
+      <a href="imagens/04-kanban.png" style="--razao:500 / 375;--pos:27.5% 29.0%;--zoom:1.92" aria-label="Open the full-size picture: Keep the board in view"><img src="imagens/04-kanban.png" alt="Cards in the columns of a GitHub Project on the Kanban board." width="1600" height="720" loading="lazy" decoding="async" fetchpriority="low"></a>
+    </article>
+    <article class="bloco" aria-labelledby="b3">
+      <div><span class="cracha" style="--cor:#c4552b">Windows only</span><h3 id="b3">Start a new session</h3><p>New session opens a terminal window with Claude in a project folder, with your initial prompt. Nothing opens until you click Open session.</p></div>
+      <a href="imagens/06-nova-sessao.png" style="--razao:540 / 576;--pos:50.0% 47.5%;--zoom:1.562" aria-label="Open the full-size picture: Start a new session"><img src="imagens/06-nova-sessao.png" alt="The New session dialog with project, name, initial prompt, model and effort." width="1600" height="900" loading="lazy" decoding="async" fetchpriority="low"></a>
+    </article>
+    <article class="bloco" aria-labelledby="b4">
+      <div><span class="cracha" style="--cor:#06b6d4">Live office</span><h3 id="b4">Tell your agents apart</h3><p>The Appearance button in the agent panel changes colors, hair style and accessory, for that session or for every agent of the same profile.</p></div>
+      <a href="imagens/08-aparencia.png" style="--razao:764 / 680;--pos:50.0% 37.3%;--zoom:1.324" aria-label="Open the full-size picture: Tell your agents apart"><img src="imagens/08-aparencia.png" alt="The appearance editor: a large preview of the character next to color, hair style and accessory options." width="1600" height="900" loading="lazy" decoding="async" fetchpriority="low"></a>
+    </article>
+  </section>
+
+  <div class="fichas">
+  <section class="ficha" aria-labelledby="t-completa">
+    <h2 id="t-completa">Install it</h2>
+    <p><a href="#t-instalar">The two commands are at the top of this page.</a></p>
+    <h3>Then</h3>
+    <ol><li>Open a new Claude Code session, or run <code>/reload-plugins</code>.</li><li>Run <code>/escritorio</code> or <code>/office</code>, or click <strong>Open office</strong> above the message box.</li><li>The office opens in your browser, for the project of that session.</li></ol>
+    <h3>Requirements</h3>
+    <ul><li>Windows is the supported system. macOS and Linux are experimental, and the session launcher exists only on Windows.</li><li>Claude Code 2.1.275 or newer, with plugin support.</li><li>Node.js 18 or newer, on your PATH.</li><li>Any current browser.</li></ul>
+  </section>
+
+  <section class="ficha" aria-labelledby="t-privacidade">
+    <h2 id="t-privacidade">Privacy</h2>
+    <p>The local server only accepts connections from <code>127.0.0.1</code> and requires a token. There is no telemetry and nothing is sent to a server run by this project; the internet is used only by the optional GitHub Kanban and the new-version check.</p>
+    <p><a href="https://github.com/victorciurlini/3d-office-for-ai-agents/blob/main/PRIVACY.md">Read what is stored and what leaves your machine</a></p>
+  </section>
+
+  <section class="ficha" aria-labelledby="t-projeto">
+    <h2 id="t-projeto">The project</h2>
+    <p>Version <span class="num-versao">1.3.0</span></p>
+    <ul class="links">
+      <li><a href="https://github.com/victorciurlini/3d-office-for-ai-agents">Code on GitHub</a></li>
+      <li><a href="https://github.com/victorciurlini/3d-office-for-ai-agents/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="LICENSE.txt">MIT license</a></li>
+      <li><a href="NOTICE.txt">Third-party notices</a></li>
+      <li><a href="THREE-LICENSE.txt">Three.js license</a></li>
+    </ul>
+  </section>
+  </div>
+</main>
+<footer>
+  <p>Independent project. It is not affiliated with, sponsored by, or endorsed by Anthropic. “Claude” and “Claude Code” are trademarks of Anthropic.</p>
+</footer>
+<script src="pagina.js"></script>
+</body>
+</html>
