@@ -9,6 +9,24 @@ Cada versão é registrada nos dois idiomas: este arquivo e o `CHANGELOG.md`, em
 
 ## [Não lançado]
 
+## [1.3.1] - 2026-12-27
+
+Pequenas melhorias e correções: uma lista para abrir o computador de qualquer agente, a mesa inteira clicável, o botão Aparência no cabeçalho do painel e cabelos mais bonitos.
+
+### Adicionado
+- **Botão Computadores (V1-165, #483):** um botão novo na barra do topo (atalho **C**) lista todos os agentes com papel, estado e o que fazem agora, com quem espera por você primeiro. Escolher um abre a tela dele, que agora tem **Anterior** e **Próximo** (também pelas setas ← →), inclusive quando aberta pelo monitor 3D.
+- **A estação inteira é clicável (V1-164, #482):** clicar na mesa, no monitor ou na cadeira abre o que o monitor abre. Com o mouse por cima, o tampo e o chão sob a cadeira ganham moldura âmbar com preenchimento leve, e aparece uma etiqueta acima do monitor (**Ver a tela de &lt;agente&gt;** ou, na mesa do Gerente de Projeto, **Ver o painel da equipe**). Toque e modo edição não destacam.
+
+### Alterado
+- **O botão Aparência foi para o cabeçalho do painel do agente (V1-168, #486):** agora é um ícone de camiseta à direita do lápis de renomear, no lugar do botão entre as ações do rodapé do painel. Ele abre o mesmo editor.
+- **Mesa vazia deixou de abrir tela (V1-164, #482):** o monitor dela abria a tela **Mesa livre**; agora não faz nada. A mesa do Gerente de Projeto continua abrindo o painel da equipe.
+- **A Demo agora mostra o quadro da cota com valores fictícios (V1-162, #480):** as duas janelas mudam durante a simulação e passam pelas faixas normal, atenção e crítico, em vez de aparecer **Indisponível**. O quadro leva a marca **Simulação** e o detalhe diz que os valores não são a sua cota. Nada é consultado pela rede, e o modo ao vivo não muda.
+
+### Corrigido
+- **Foco no card do Kanban (V1-157, #470):** o contorno de foco do card não é mais cortado pela coluna. No detalhe do card, o foco fica sempre num controle habilitado, inclusive no quadro somente leitura e durante a gravação, e o **K** não fecha mais o quadro por baixo dele. Ao fechar, o que recebe o foco é rolado para a tela, e o **Mover para…** aberto pelo **⋯** devolve o foco ao **⋯**.
+- **Aviso de alterações descartadas e editor sem card (V1-158, #471):** o aviso de que alterações feitas offline foram descartadas agora fica na tela até você fechar pelo **×**. Quando o card em edição sai do quadro, um botão **Copiar** copia o título e a descrição. Com a área de transferência recusada, o **Copiar meu texto** passa a copiar também o título, e não diz mais que copiou quando nada foi copiado.
+- **O cabelo espetado não parece mais chifre (V1-178, #497):** as pontas viraram mechas curvas que nascem do volume, num sentido comum de penteado, sem cone solto na testa, sobre os olhos ou atravessando o fone; os estilos bagunçado, franja, de lado, coque e curto receberam o mesmo ajuste.
+
 ## [1.3.0] - 2026-12-26
 
 Agora dá para mudar a aparência dos agentes, criar os próprios papéis e perfis e acompanhar o trabalho mais de perto: painel do Gerente de Projeto, tela do computador de cada agente, quadro da cota do Claude, busca de card no Kanban e guia de primeiro uso, além de muitas correções.
@@ -185,7 +203,8 @@ Primeira versão pública: o escritório 3D ligado às sessões reais do Claude 
 ### Segurança
 - **Revisão de segurança e privacidade (V1-6, #153):** o lançador `live-*.html`/`poc-*.html` do plugin passa a ser reescrito sem token 60 s depois de abrir o navegador, e a ativação limpa os que sobraram. Fora do Windows, a pasta de dados fica com `0700` e o token e os arquivos do Kanban com `0600`, inclusive quando já existiam. Novos `SECURITY.md` (relato pelo private vulnerability reporting) e `PRIVACIDADE.md`, ambos no pacote de distribuição, e o README recomenda o escopo mínimo do token do Kanban.
 
-[Não lançado]: https://github.com/victorciurlini/3d-office-for-ai-agents/compare/v1.3.0...HEAD
+[Não lançado]: https://github.com/victorciurlini/3d-office-for-ai-agents/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/victorciurlini/3d-office-for-ai-agents/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/victorciurlini/3d-office-for-ai-agents/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/victorciurlini/3d-office-for-ai-agents/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/victorciurlini/3d-office-for-ai-agents/compare/v1.0.2...v1.1.0

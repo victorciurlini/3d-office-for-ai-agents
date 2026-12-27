@@ -29,7 +29,7 @@ claude plugin marketplace add victorciurlini/3d-office-for-ai-agents
 claude plugin install escritorio-agentes@escritorio-agentes
 ```
 
-To pin a version, use the tag: `claude plugin marketplace add victorciurlini/3d-office-for-ai-agents#v1.3.0`.
+To pin a version, use the tag: `claude plugin marketplace add victorciurlini/3d-office-for-ai-agents#v1.3.1`.
 
 After installing, open a new Claude Code session (or run `/reload-plugins`).
 
@@ -111,7 +111,7 @@ Opening a session works only when the request is **typed in the Claude app itsel
 
 ### Follow the work
 
-- **An agent's computer:** click a monitor to read that agent's prompts, replies and tool calls, updated live. It is a summary of what the office receives, not the Claude app's screen.
+- **An agent's computer:** click the agent's desk, or open **Computers** in the top bar (shortcut **C**) and pick one from the list, to read that agent's prompts, replies and tool calls, updated live. It is a summary of what the office receives, not the Claude app's screen.
 - **Project Manager dashboard:** click the monitor at the Project Manager's desk to see the team, what is waiting for you, the cards in progress and in review, and each session's context usage.
 - **Claude quota:** a chart on the glass room shows your 5-hour and weekly usage, one ring each. The color changes with usage, and a symbol appears at warning and critical levels. Click it to see when they renew. It reads **Unavailable** until the first reading arrives.
 - **Names:** use **Rename** in the agent panel to give a session or subagent your own name.
@@ -120,7 +120,7 @@ Opening a session works only when the request is **typed in the Claude app itsel
 
 In the live office:
 
-- **Looks:** the **Appearance** button in the agent panel changes colors, hair style and accessory, for that session or for every agent of the same profile. In the Cast, the wardrobe sets a default look per profile or per role.
+- **Looks:** the **Appearance** button (T-shirt icon) in the agent panel header changes colors, hair style and accessory, for that session or for every agent of the same profile. In the Cast, the wardrobe sets a default look per profile or per role.
 - **Roles and islands:** create your own roles in the Cast (up to 12). A role can have its own island of desks (room for 4), also created and deleted in edit mode.
 
 ![Appearance editor: a large preview of the character next to color, hair style and accessory options](imagens/08-aparencia.png)

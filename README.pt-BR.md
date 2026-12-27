@@ -29,7 +29,7 @@ claude plugin marketplace add victorciurlini/3d-office-for-ai-agents
 claude plugin install escritorio-agentes@escritorio-agentes
 ```
 
-Para fixar uma versão, use a tag: `claude plugin marketplace add victorciurlini/3d-office-for-ai-agents#v1.3.0`.
+Para fixar uma versão, use a tag: `claude plugin marketplace add victorciurlini/3d-office-for-ai-agents#v1.3.1`.
 
 Depois de instalar, abra uma sessão nova do Claude Code (ou rode `/reload-plugins`).
 
@@ -109,7 +109,7 @@ Abrir sessão só funciona quando o pedido é **digitado no próprio app do Clau
 
 ### Acompanhar o trabalho
 
-- **Computador do agente:** clique num monitor para ler os pedidos, as respostas e as ferramentas daquele agente, atualizados ao vivo. É um resumo do que o escritório recebe, não a tela do app do Claude.
+- **Computador do agente:** clique na mesa do agente, ou abra **Computadores** na barra do topo (atalho **C**) e escolha um da lista, para ler os pedidos, as respostas e as ferramentas daquele agente, atualizados ao vivo. É um resumo do que o escritório recebe, não a tela do app do Claude.
 - **Painel do Gerente de Projeto:** o clique no monitor da mesa do Gerente mostra a equipe, o que espera por você, os cards em andamento e em revisão e o contexto de cada sessão.
 - **Cota do Claude:** um gráfico na sala de vidro mostra o uso das 5 horas e da semana, um anel para cada. A cor muda com o uso, e um símbolo aparece em atenção e em crítico. Clique para ver quando renovam. Até chegar a primeira leitura, aparece **Indisponível**.
 - **Nomes:** use **Renomear** no painel do agente para dar o seu nome a uma sessão ou sub-agente.
@@ -118,7 +118,7 @@ Abrir sessão só funciona quando o pedido é **digitado no próprio app do Clau
 
 No escritório ao vivo:
 
-- **Aparência:** o botão **Aparência**, no painel do agente, muda cores, cabelo e acessório, só para aquela sessão ou para todo agente do mesmo perfil. No Elenco, o guarda-roupa define a aparência padrão de cada perfil ou papel.
+- **Aparência:** o botão **Aparência** (ícone de camiseta), no cabeçalho do painel do agente, muda cores, cabelo e acessório, só para aquela sessão ou para todo agente do mesmo perfil. No Elenco, o guarda-roupa define a aparência padrão de cada perfil ou papel.
 - **Papéis e ilhas:** crie os seus papéis no Elenco (até 12). Um papel pode ter uma ilha de mesas própria (cabem 4), que também se cria e apaga no modo edição.
 
 ![Editor de aparência: prévia grande do personagem ao lado das opções de cores, cabelo e acessório](imagens/08-aparencia-pt.png)

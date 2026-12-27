@@ -13,6 +13,7 @@ import { msg, detalhe, expandir } from './mensagens.mjs'
 import { ehAvisoAutomatico } from './avisos.mjs'
 import { prepararPerfil, gravarPerfil, CAMPOS_DE_CAMINHO } from './perfis.mjs'
 import { definirIdioma, resolverIdioma, termo } from './idioma.mjs'
+import { criarUso, DIMENSOES as DIMENSOES_DO_USO } from './uso.mjs'
 import { buildLaunch, resolveClaude, childEnv, EFFORTS_LANCADOR, envHasApiVars, LAUNCH_COOLDOWN_MS, LaunchError, buildKill, killTree, runFile, buildDesktop, validateName, validatePrompt, validateModel, validateEffort } from './launch.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -1097,6 +1098,23 @@ function avisarParados(key, pr, now) {
   broadcast(key, 'instruction', ins)
 }
 
+// ---------- uso de tokens (V1-170, #488): server/uso.mjs lê os transcripts num worker, só com consentimento ----------
+const uso = criarUso({
+  dados: DIR,
+  claudeDir: process.env.CLAUDE_CONFIG_DIR || path.join(process.env.ESCRITORIO_HOME_DIR || os.homedir(), '.claude'),
+  casa: os.homedir(),
+  intervaloMs: minEnv('ESCRITORIO_USO_INTERVALO_SEG', 180) * 1000,
+})
+// { q } ou null se algum parâmetro estiver fora do formato
+function consultaDoUso(sp) {
+  const q = {}
+  for (const k of ['de', 'ate']) { const v = sp.get(k); if (v !== null) { if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return null; q[k] = v } }
+  const projeto = sp.get('projeto'); if (projeto !== null) { if (!/^[0-9a-f]{16}$/.test(projeto)) return null; q.projeto = projeto }
+  const por = sp.get('por'); if (por !== null) { q.por = por.split(','); if (!q.por.every((d) => Object.hasOwn(DIMENSOES_DO_USO, d))) return null }
+  const limite = sp.get('limite'); if (limite !== null) { if (!/^[1-9]\d{0,5}$/.test(limite)) return null; q.limite = Number(limite) }
+  return { q }
+}
+
 // ---------- ciclo de vida: stale e auto-encerramento ----------
 let idleSince = Date.now()
 function lifecycleTick() {
@@ -1116,6 +1134,7 @@ function lifecycleTick() {
     }
     avisarParados(key, pr, now)
   }
+  uso.tick(live || viewers > 0) // releitura de tempos em tempos; não conta como atividade
   if (live || viewers > 0) idleSince = now
   else if (IDLE_EXIT_MS > 0 && now - idleSince >= IDLE_EXIT_MS) process.exit(0)
 }
@@ -2050,6 +2069,30 @@ async function route(req, res) {
     return fq[2] === 'discard' ? descartarDaFila(res, fq[1]) : resultadoDaFila(res, fq[1], b)
   }
 
+  // --- uso de tokens (V1-170, #488) ---
+  if (m === 'GET' && p === '/api/uso') return send(res, 200, uso.estado())
+  if (m === 'GET' && p === '/api/uso/resumo') {
+    const c = consultaDoUso(url.searchParams)
+    if (!c) return send(res, 400, { error: msg('geral.corpo-invalido') })
+    const r = await uso.resumo(c.q)
+    if (!r) return send(res, 500, uso.estado())
+    const { consentido, lendo, parcial } = uso.estado()
+    return send(res, 200, { consentido, lendo, parcial, ...r })
+  }
+  // Consentir e apagar são do usuário: só o clique no navegador (um agente com o token leva 403).
+  if (m === 'POST' && p === '/api/uso/consentimento') {
+    if (!cliqueDoNavegador(req)) return send(res, 403, { error: msg('lancador.so-navegador') })
+    const b = await readBody(req)
+    if (!b || b.consentir !== true) return send(res, 400, { error: msg('geral.corpo-invalido') })
+    if (!(await uso.consentir())) return send(res, 500, uso.estado())
+    return send(res, 200, uso.estado())
+  }
+  if (m === 'POST' && p === '/api/uso/apagar') {
+    if (!cliqueDoNavegador(req)) return send(res, 403, { error: msg('lancador.so-navegador') })
+    if (!(await uso.apagar())) return send(res, 500, uso.estado())
+    return send(res, 200, uso.estado())
+  }
+
   if (m === 'POST' && p === '/api/shutdown') {
     send(res, 200, { ok: true })
     setTimeout(() => process.exit(0), 50)
@@ -2072,4 +2115,7 @@ server.on('error', (e) => {
   console.error(e.code === 'EADDRINUSE' ? termo('term.porta-em-uso', { porta: PORT }) : termo('term.erro', { detalhe: e.message }))
   process.exit(e.code === 'EADDRINUSE' ? 2 : 1)
 })
-server.listen(PORT, HOST, () => console.log(termo('term.ouvindo', { host: HOST, porta: PORT, arquivo: TOKEN_FILE })))
+server.listen(PORT, HOST, () => {
+  console.log(termo('term.ouvindo', { host: HOST, porta: PORT, arquivo: TOKEN_FILE }))
+  uso.iniciar()
+})

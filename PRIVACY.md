@@ -6,7 +6,7 @@ Office ("Escritório" is Portuguese for "office") runs on your machine. This doc
 
 ## What is written to disk
 
-The folder is `~/.escritorio-agentes/` (or the one the `ESCRITORIO_DIR` variable points to). Nothing here expires on its own: **everything stays until you delete it**. Outside Windows, the folder is created with `0700` and the token and the data files with `0600`.
+The folder is `~/.escritorio-agentes/` (or the one the `ESCRITORIO_DIR` variable points to). Nothing here expires on its own: **everything stays until you delete it**, with a single exception, the token usage history (`uso/`, below), which keeps 12 months. Outside Windows, the folder is created with `0700` and the token and the data files with `0600`.
 
 | File | Contents |
 |---|---|
@@ -21,12 +21,37 @@ The folder is `~/.escritorio-agentes/` (or the one the `ESCRITORIO_DIR` variable
 | `session-roles.json` | The sessions marked as Product Owner: project key and session ids, up to 200. |
 | `cwds.json` | Up to 5 working folders per project (the most recent), used to find the Kanban repository after the server restarts. |
 | `projects.json` | The GitHub Project linked to each project (owner, type, number, repository) or the choice to use only the local board, and the preference to move cards automatically. |
+| `uso/` | Only exists if you consent: the token usage history (section "Token usage", below). |
 | `boards/<key>.json` | Each project's Kanban cache. It holds the link to the Project and the field ids; the columns and options; the cards (title, column, status, role, agent, lead, Dev, QA, assignees, type, number, address, repository, state, labels, and linked PRs); the local cards, with the description (up to 2000 characters); the link between session and card; the hidden cards; the PRs already seen as merged; the queue of pending writes (move, role, agent); and the offline state. |
 | `backups/` | Only exists if you run `tools/sync-plugin.mjs` (a development sync): a copy of the plugin's previous folder, in `backups/plugin-<date>/`. Users of the installed plugin don't have this folder. |
 
 The server does not write prompts, events, questions, or instructions to disk.
 
 Outside that folder, the server writes only when you confirm **Create file** in the Cast's **New profile** dialog: the agent profile (`<name>.md`, with the text you typed) in `.claude/agents/` of the project folder or in `~/.claude/agents/`. An existing file is never overwritten.
+
+## Token usage (only with consent)
+
+The server can read the Claude Code transcripts to add up token usage. **It only does so after your consent**; before that, no transcript is opened or listed. Consenting and deleting only work from the browser, and there is no screen for this yet (nor for seeing the numbers): for now there are only the server routes.
+
+**What is read:** the `projects/*/*.jsonl` files and the sub-agent ones (`subagents/agent-*.jsonl` and each one's `.meta.json`), for every project, in the Claude folder (`~/.claude` or `CLAUDE_CONFIG_DIR`). The file passes through memory, but only the fields below are extracted. Symbolic links and junctions inside `projects/` are not followed.
+
+**What is stored:** only numbers and identifiers, aggregated by day, session, agent, project, branch, model and speed:
+
+- day, first and last instant of each group;
+- session and agent ids, whether it is a sub-agent, agent type and parent agent;
+- name of the project folder (without the path; your home folder becomes `~`), an identifier for it and the branch;
+- model, speed and the mark for requests with a prompt above 100 thousand tokens;
+- number of responses and tokens (input, output, cache read and cache write);
+- the card number and where it came from (branch name or sub-agent description);
+- for incremental reading: salted hashes of responses and files, how far each file was read and the consent date.
+
+Conversation text, the sub-agent description (used only to find the card number and then discarded), commands, file paths and credentials are **never** stored.
+
+**Where and for how long:** in `uso/`, in the data folder, on this machine only, for 12 months; anything older is deleted on the next read. The history stays even after Claude Code deletes old transcripts.
+
+**Damaged history:** if the history becomes unreadable, the damaged file and its identifiers are kept in `uso/` (only the latest set, for 30 days, so its data may be up to 13 months old) before starting over; deleting removes it too.
+
+**How to delete it:** `POST /api/uso/apagar` (no button on screen yet) or, with the server stopped, by deleting the `uso/` folder. Deleting revokes the consent: nothing comes back on its own.
 
 ## What stays only in the server's memory
 

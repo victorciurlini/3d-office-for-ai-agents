@@ -147,13 +147,19 @@ html,body{margin:0;height:100%;overflow:hidden;background:#F6EFE6;}
   transition: transform .3s cubic-bezier(.2, .8, .2, 1), visibility 0s .3s;
 }
 .ui-drawer.is-open { transform: none; visibility: visible; transition-delay: 0s; }
-.ui-dr-head { display: flex; align-items: center; gap: 12px; padding: 14px 14px 10px; border-bottom: 1px solid var(--ui-line); }
+.ui-dr-head { display: flex; align-items: center; gap: 6px; padding: 14px 10px 10px; border-bottom: 1px solid var(--ui-line); }
+/* V1-168 (#486): vãos, padding lateral e avatar menores só aqui, para a camiseta não tirar largura do nome */
+.ui-dr-head > .ui-avatar-lg { width: 46px; height: 46px; }
 .ui-dr-title { flex: 1; min-width: 0; }
-/* V1-134 (#398): o nome cede espaço (reticências, até uns 6 caracteres); selos e lápis não encolhem. A quebra só acontece se nem assim couberem */
-.ui-dr-nameline { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
+/* V1-134 (#398): o nome cede espaço (reticências, até uns 6 caracteres); selos, lápis e camiseta não encolhem. A quebra só acontece se nem assim couberem.
+   V1-168 (#486): só o grupo nome + selos quebra; os dois botões ficam na linha do nome */
+.ui-dr-nameline { display: flex; align-items: flex-start; gap: 2px; }
 .ui-dr-nameline > * { flex: none; }
-.ui-dr-nameline > .ui-leader-tag, .ui-dr-nameline > .ui-stale-tag, .ui-dr-nameline > .ui-open-tag { padding-left: 6px; padding-right: 6px; white-space: nowrap; }
-.ui-dr-nameline > .ui-dr-name { flex: 1 1 3.4em; min-width: 0; max-width: max-content; } /* a base decide a quebra; o nome curto encolhe até o texto */
+.ui-dr-nameline > button { margin-top: 1px; } /* centra o botão de 24 px na linha do nome */
+.ui-dr-nameline > .ui-dr-namegroup { flex: 0 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
+.ui-dr-namegroup > * { flex: none; }
+.ui-dr-namegroup > .ui-leader-tag, .ui-dr-namegroup > .ui-stale-tag, .ui-dr-namegroup > .ui-open-tag { padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+.ui-dr-namegroup > .ui-dr-name { flex: 1 1 3.4em; min-width: 0; max-width: max-content; } /* a base decide a quebra; o nome curto encolhe até o texto */
 .ui-dr-name { margin: 0; font-size: 19px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-leader-tag { font-size: 11px; font-weight: 800; background: #fde7a8; color: #6a4300; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
 .ui-leader-tag.is-manager { background: #EAB308; color: #2B2106; }
@@ -280,6 +286,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#F6EFE6;}
 .ui-kcard { position: relative; display: flex; background: #fff; border: 1px solid var(--ui-line); border-radius: 12px; overflow: hidden; cursor: grab; box-shadow: 0 1px 3px rgba(92, 60, 40, 0.1); transition: box-shadow .15s, transform .15s; flex: none; }
 .ui-kcard:hover { box-shadow: 0 4px 12px rgba(92, 60, 40, 0.18); transform: translateY(-1px); }
 .ui-kcard.is-drag { opacity: .45; }
+/* V1-157 (#470): o contorno vai por dentro; por fora (3px + 2px) a rolagem da coluna, com 2px de folga, o cortava */
+.ui-kcard:focus-visible { outline-offset: -3px; }
 .ui-kcard-strip { width: 6px; flex: none; }
 .ui-kcard-body { flex: 1; min-width: 0; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
 .ui-kcard-title { font-weight: 700; font-size: 13.5px; overflow-wrap: anywhere; }
@@ -306,6 +314,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#F6EFE6;}
 .ui-toast-error { border-left-color: #d63f50; }
 .ui-toast-success { border-left-color: #2f9e6b; }
 .ui-toast-txt { overflow-wrap: anywhere; }
+/* V1-158 (#471): aviso que só sai pelo × */
+.ui-toast-fixo { cursor: default; }
+.ui-toast-x { flex: none; margin: -4px -6px 0 auto; min-width: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 99px; background: transparent; color: inherit; font: inherit; font-size: 20px; line-height: 1; cursor: pointer; }
+.ui-toast-x:hover, .ui-toast-x:focus-visible { background: rgba(120, 85, 60, .16); }
+.ui-gd-gone-copy { align-self: flex-start; }
 
 /* ---- animações */
 @keyframes ui-pulse { 50% { opacity: .35; } }
@@ -360,7 +373,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:#F6EFE6;}
   /* V1-146 (#442): por cima de outro diálogo, os avisos ficam atrás da conversa e à frente do resto */
   .ui-hitl-card.ui-porcima { z-index: 4; }
   .ui-root:has(> .ui-hitl-card.ui-porcima:not([hidden])) .ui-toasts { z-index: 3; }
+  /* V1-158 (#471): o aviso fixo não pode tapar controles dos diálogos: com um aberto, a pilha desce ao pé da tela (rolando) e o diálogo termina acima dela */
+  .ui-root:has(.ui-toast-fixo):has(.ui-overlay:not([hidden])) .ui-toasts { bottom: 8px; max-height: 30%; }
+  .ui-root:has(.ui-toast-fixo) .ui-overlay { padding-bottom: calc(var(--ui-toast-h, 0px) + 8px); grid-template-rows: minmax(0, 1fr); }
+  .ui-root:has(.ui-toast-fixo) .ui-overlay > * { max-height: 100%; }
 }
+/* V1-158 (#471): em tela larga o aviso fixo fica sobre o pé do Kanban: as colunas rolam até o último card sair de baixo dele */
+@media (min-width: 901px) { .ui-root:has(.ui-toast-fixo) .ui-kcol-body { padding-bottom: calc(var(--ui-toast-h, 0px) + 60px); } }
 /* de 641 px até caber, o aviso estreita para não sair pela esquerda com o painel aberto */
 @media (min-width: 641px) and (max-width: 900px) { .ui-drawer-open .ui-toasts { width: min(360px, calc(100vw - 416px)); } }
 /* tela baixa com o painel ao lado: a barra de simulação em uma coluna não deixava altura para os avisos; vai em duas, como no celular */
@@ -905,7 +924,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#F6EFE6;}
 
 /* ---- V1-106 (#349): "Renomear" no cabeçalho do painel do agente (36-renomear.js) ---- */
 /* V1-134 (#398): o lápis fica no fim da linha do nome; 24 px não passam da altura dela */
-.ui-rn-open { width: 24px; height: 24px; }
+.ui-rn-open, .ui-dr-ap { width: 24px; height: 24px; }
+.ui-dr-ap:disabled, .ui-dr-ap:disabled:hover { opacity: .5; cursor: not-allowed; background: #fff; }
+.ui-dr-nameline:has(.ui-dr-name.ui-sr-only) > .ui-dr-ap { display: none; } /* nome em edição: a camiseta sai junto com o lápis */
+.ui-dr-head .ui-ap-note { margin-top: 4px; }
 .ui-rn { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
 .ui-rn-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .ui-rn-check { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
@@ -1044,6 +1066,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#F6EFE6;}
 .ui-tela.ui-qt { width: min(520px, 100%); height: auto; max-height: 100%; }
 .ui-qt .ui-tela-moldura { flex: 0 1 auto; }
 .ui-qt-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 12px; background: #fff; scrollbar-width: thin; }
+.ui-qt-sim { margin: 0 0 10px; padding: 8px 12px; border: 2px solid #8e6038; border-radius: 12px; background: #e4d3bc; color: var(--ui-ink); font-size: 14px; font-weight: 800; } /* V1-162 (#480) */
 .ui-qt-box { margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--ui-line); border-radius: 12px; background: #fff8f0; overflow-wrap: anywhere; }
 .ui-qt-box p { margin: 4px 0 0; font-size: 13px; }
 .ui-qt-h { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ui-muted); }
@@ -1061,6 +1084,32 @@ html,body{margin:0;height:100%;overflow:hidden;background:#F6EFE6;}
 .ui-qt-box[data-status="stale"] .ui-qt-bar i { background-image: repeating-linear-gradient(135deg, var(--cota-traco) 0 2px, transparent 2px 7px); }
 .ui-qt-box[data-status="stale"] .ui-qt-state { color: #8a4b00; }
 .ui-qt-notes { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--ui-muted); }
+
+/* ---- V1-165 (#483): botão "Computadores", a lista (39-computadores.js) e anterior/próximo na tela do computador */
+.ui-compbtn.is-curto .ui-cam-label { display: none; } /* o nome aparece sempre que couber: quem mede é o 40-ui.js (de 1101 px para baixo vale a regra geral) */
+@media (max-width: 1100px), (pointer: coarse) { .ui-compbtn { min-width: 40px; min-height: 40px; margin-block: -3px; justify-content: center; } } /* a margem devolve os 6 px a mais que os vizinhos: a linha da barra não cresce (V1-165) */
+.ui-tela.ui-comp { width: min(560px, 100%); height: auto; max-height: 100%; }
+.ui-comp .ui-tela-moldura { flex: 0 1 auto; }
+.ui-comp .ui-tela-x, .ui-tela-pc .ui-tela-x { width: 40px; height: 40px; }
+.ui-comp-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 12px; background: #fff; scrollbar-width: thin; }
+.ui-comp-list { display: flex; flex-direction: column; gap: 6px; list-style: none; margin: 6px 0 0; padding: 0; }
+.ui-comp-row { display: flex; flex-direction: column; justify-content: center; gap: 3px; width: 100%; min-height: 44px; padding: 7px 10px; border: 1px solid var(--ui-line); border-radius: 10px; background: #fff; color: var(--ui-ink); font: inherit; text-align: left; cursor: pointer; }
+.ui-comp-row:hover { border-color: var(--ui-peach); background: #fff8f0; }
+.ui-comp-row:focus-visible { outline: 3px solid var(--ui-focus); outline-offset: -3px; }
+.ui-comp-gp { font-weight: 700; background: #fff8f0; }
+.ui-comp-topo, .ui-comp-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; max-width: 100%; }
+.ui-comp-nome { font-size: 13.5px; min-width: 0; overflow-wrap: anywhere; }
+.ui-comp-papel, .ui-comp-estado { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
+.ui-comp-estado { font-weight: 700; }
+.ui-comp-papel i, .ui-comp-estado i { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.ui-comp-agora { min-width: 0; font-size: 12px; color: var(--ui-muted); overflow-wrap: anywhere; }
+.ui-comp-vazio { margin: 10px 0 0; text-align: center; color: var(--ui-muted); font-size: 13px; }
+.ui-tela-pc .ui-tela-head { flex-wrap: wrap; }
+.ui-tela-pc .ui-tela-ident { flex: 1 1 200px; }
+.ui-tela-nav { display: flex; align-items: center; gap: 6px; }
+.ui-tela-nav .ui-btn { min-width: 40px; min-height: 40px; }
+.ui-tela-pos { min-width: 58px; text-align: center; font-size: 12.5px; font-weight: 700; color: var(--ui-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 640px) { .ui-tela-nav { order: 1; flex: 1 0 100%; justify-content: space-between; } }
 
 </style>
 </head>
@@ -4405,6 +4454,8 @@ const EN_CENA = Idioma.registrar('cena', {
   'Mesa de Tech Lead {n}': 'Tech Lead desk {n}',
   'Mesa de líder {n}': 'Lead desk {n}',
   'Mesa do Gerente de Projeto': 'Project Manager\'s desk',
+  'Ver a tela de {nome}': 'View {nome}\'s screen',
+  'Ver o painel da equipe': 'View the team panel',
   'Área de Produto': 'Product area',
   'Bancada de Pesquisa': 'Research bench',
   'Mesa do Arquiteto': 'Architect\'s desk',
@@ -4839,7 +4890,10 @@ const EN_PAINEIS = Idioma.registrar('paineis', {
   'A cota é da conta, não do projeto.': 'The quota belongs to the account, not to the project.',
   'A fonte informa só o percentual e o horário da renovação, sem limite em tokens.': 'The source only reports the percentage and the renewal time, with no limit in tokens.',
   'É normal ficar indisponível antes da primeira resposta de uma sessão.': 'It is normal for it to be unavailable before the first reply of a session.',
-  'No modo Demo não há leitura.': 'There is no reading in Demo mode.',
+  'No modo Demo os valores são de simulação.': 'In Demo mode the values are simulated.',
+  'Valores de simulação: não são a sua cota.': 'Simulated values: this is not your quota.',
+  'Demonstração: nenhuma conta é consultada.': 'Demonstration: no account is read.',
+  'Simulação': 'Simulation',
   'horário da renovação não informado': 'renewal time not reported',
   'última leitura agora': 'last read just now',
   'última leitura há {n} min': 'last read {n} min ago',
@@ -4872,6 +4926,17 @@ const EN_PAINEIS = Idioma.registrar('paineis', {
   'Tokens por minuto não são medidos ao vivo.': 'Tokens per minute are not measured live.',
   // V1-107 (#350): tela do computador (38-tela.js)
   'Fechar a tela': 'Close the screen',
+  // V1-165 (#483): lista de computadores e anterior/próximo na tela
+  'Computadores': 'Computers',
+  'Abrir a lista de computadores (atalho C)': 'Open the list of computers (shortcut C)',
+  'Fechar a lista': 'Close the list',
+  'Gerente de Projeto: painel da equipe': 'Project Manager: team panel',
+  'Nenhum agente no escritório agora.': 'No agents in the office right now.',
+  '‹ Anterior': '‹ Previous',
+  'Próximo ›': 'Next ›',
+  'Agente anterior': 'Previous agent',
+  'Próximo agente': 'Next agent',
+  '{nome}: {n} de {total}': '{nome}: {n} of {total}',
   'Sessão encerrada: a tela mostra o que chegou até aqui.': 'Session ended: the screen shows what arrived up to here.',
   'Mostrando os últimos {n} itens': 'Showing the last {n} items',
   'Sem registro': 'No record',
@@ -4887,8 +4952,6 @@ const EN_PAINEIS = Idioma.registrar('paineis', {
   'Este agente está esperando uma permissão.': 'This agent is waiting for a permission.',
   'Ir para a pergunta': 'Go to the question',
   'Ver a permissão': 'See the permission',
-  'Mesa livre': 'Empty desk',
-  'Ninguém está sentado nesta mesa.': 'Nobody is sitting at this desk.',
   '{n} com erro': '{n} failed',
   'sem resultado': 'no result',
   'sem registro do resultado': 'no record of the result',
@@ -5632,7 +5695,7 @@ const EN_PAINEIS = Idioma.registrar('paineis', {
   'Quem são os personagens': 'Who the characters are',
   'Cada personagem é uma sessão do Claude Code. Os sub-agentes que ela chama aparecem como outros personagens.': 'Each character is a Claude Code session. The subagents it calls show up as other characters.',
   'Painel do agente': 'Agent panel',
-  'Clique num personagem para abrir o painel dele. No campo "Enviar instrução…" você manda um pedido para aquela sessão.': 'Click a character to open its panel. Use the "Send instruction…" field to send a request to that session.',
+  'Clique num personagem para abrir o painel dele. No campo "Enviar instrução…" você manda um pedido para aquela sessão. O botão Computadores (atalho C) lista os agentes e abre a tela de cada um.': 'Click a character to open its panel. Use the "Send instruction…" field to send a request to that session. The Computers button (shortcut C) lists the agents and opens each one\'s screen.',
   'Sala de vidro e Decisões': 'Glass room and Decisions',
   'Quem precisa de uma resposta sua vai para a sala de vidro. O botão de decisões, no topo, reúne tudo o que está esperando.': 'Whoever needs an answer from you goes to the glass room. The decisions button at the top gathers everything that is waiting.',
   'O botão Kanban (atalho K) abre o quadro. Ao vivo, ele pode se ligar a um GitHub Project do repositório.': 'The Kanban button (shortcut K) opens the board. In live mode it can connect to a GitHub Project of the repository.',
@@ -7219,13 +7282,16 @@ const Core = (() => {
   }
   // Pura. Por janela: { status: 'ok' | 'stale' | 'unavailable', percent, resetsAt, readAt }. Vencida mostra o último percentual como
   // 'stale' (nunca um 0% inventado); sem resetsAt, vence quando passa a duração da janela desde a leitura.
-  function quotaView(quota, now) {
+  // V1-162 (#480): com `sim` (fora do ao vivo) o valor é de mentira e nunca vence; a renovação passada anda janelas inteiras à frente.
+  function quotaView(quota, now, sim) {
     const q = cleanQuota(quota), t = typeof now === 'number' ? now : Date.now(), out = {};
     for (const kind of Object.keys(QUOTA_WINDOWS)) {
       const w = q[kind];
       if (!w) { out[kind] = { status: 'unavailable', percent: null, resetsAt: null, readAt: null }; continue; }
-      const end = w.resetsAt ? Date.parse(w.resetsAt) : w.readAt + QUOTA_WINDOWS[kind];
-      out[kind] = { status: t >= end ? 'stale' : 'ok', percent: w.percent, resetsAt: w.resetsAt, readAt: w.readAt };
+      const dur = QUOTA_WINDOWS[kind];
+      let end = w.resetsAt ? Date.parse(w.resetsAt) : w.readAt + dur, resetsAt = w.resetsAt;
+      if (sim && t >= end) { end += (Math.floor((t - end) / dur) + 1) * dur; resetsAt = new Date(end).toISOString(); }
+      out[kind] = { status: t >= end ? 'stale' : 'ok', percent: w.percent, resetsAt, readAt: w.readAt };
     }
     return out;
   }
@@ -7533,6 +7599,26 @@ const Core = (() => {
     return spec;
   }
 
+  // V1-165 (#483): ordem da lista "Computadores" e do anterior/próximo da tela: quem espera o usuário, quem está trabalhando e os demais; empate na
+  // ordem em que vieram. Quem está saindo fica de fora. Pura: devolve os ids.
+  function computadoresOrdem(agents) {
+    const balde = (a) => (a.state === 'WAITING_USER' || a.pendingPermission ? 0
+      : (a.state === 'WORKING' || a.state === 'UPDATING_KANBAN') && !a.stale && !a.waitingTeam && !a.esperandoBg ? 1 : 2);
+    return (agents || []).filter((a) => a.state !== 'TERMINATING').map((a) => ({ id: a.id, b: balde(a) })).sort((x, y) => x.b - y.b).map((x) => x.id);
+  }
+  // Anterior e próximo da tela. seq = ids na ordem tirada na abertura; vivos = ids presentes agora; atual = o aberto. Quem saiu é pulado, quem
+  // chegou entra no fim e a volta é completa. Se o próprio atual saiu, parte do lugar que ele ocupava (e `pos` é null).
+  // Devolve { seq (com quem chegou), anterior, proximo, pos, total }.
+  function computadoresNav(seq, vivos, atual) {
+    const vivo = new Set(vivos);
+    const tudo = [...(seq || [])], tem = new Set(tudo);
+    for (const id of [...vivos, atual]) if (id != null && !tem.has(id)) { tem.add(id); tudo.push(id); }
+    const roda = tudo.filter((id) => vivo.has(id) || id === atual);
+    const i = roda.indexOf(atual), n = roda.length;
+    const outro = (passo) => (i >= 0 && n > 1 ? roda[(i + passo + n) % n] : null);
+    return { seq: tudo, anterior: outro(-1), proximo: outro(1), pos: vivo.has(atual) ? i + 1 : null, total: vivo.size };
+  }
+
   // V1-108 (#351): o painel do Gerente de Projeto (clique no monitor do GP). Pura: só lê o estado.
   // Devolve { gp, equipe: { total, estados, papeis }, pendencias, trabalho, recursos, simulado }.
   // `trabalho` é null enquanto o quadro não está carregado; quadro carregado sem cards em andamento é [].
@@ -7627,7 +7713,7 @@ const Core = (() => {
       proposals: [], // V1-90 (#327): propostas de sessão (cartão próprio), inclusive as já lançadas
       sessionQueue: [], // V1-91 (#328): fila de pedidos de sessão do projeto (aparece no painel do Gerente de Projeto)
       decisions: { items: [], history: [] }, // V1-19 (#179): pendências abertas (ordem de chegada) e histórico curto desta sessão do escritório
-      quota: { five_hour: null, seven_day: null }, // V1-110 (#353): cota da conta (LIVE_QUOTA); só ao vivo, ver quotaView
+      quota: { five_hour: null, seven_day: null }, // V1-110 (#353): cota da conta (LIVE_QUOTA, ao vivo); na Demo, valores de mentira (SIM_QUOTA, V1-162); ver quotaView
       cast: [], // H8 (#38): elenco disponível (LIVE_CAST): { name, description, model, tools, source, role, roleSource, readOnly }
       castTotal: 0, // V1-138 (#412): perfis encontrados; maior que cast.length quando o excedente ficou de fora
       board: { source: 'demo', status: 'ok', message: null, lastSyncAt: null, nextSyncAt: null, readOnly: false, github: null, choices: [], truncated: false, papelOptions: [], sessionCard: {}, columns: [], autoMove: false, suggestions: [] }, // K1: BOARD_*; K3: papelOptions; K5: sessionCard; K7: autoMove e sugestões
@@ -7643,8 +7729,9 @@ const Core = (() => {
     let agentNames = { instances: new Map(), profiles: new Map() };
 
     // target opcional (v1.2 H): { kind:'card'|'agent'|'hitl'|'kanban'|'layout', ... }; toasts de ação inválida (warn) não levam
-    const toast = (text, level, target, action) => {
+    const toast = (text, level, target, action, fixo) => {
       const p = { text, level: level || 'info' };
+      if (fixo) p.fixo = true; // V1-158 (#471): só sai quando a pessoa fecha
       if (target) p.target = target;
       if (action) p.action = action; // K3: { label, dispatch: <ação> } (botão no toast)
       bus.emit('toast', p);
@@ -7742,9 +7829,9 @@ const Core = (() => {
         mark(a, 'appearance');
       }
     }
-    // V1-110 (#353): a cota só existe ao vivo; sair do modo ao vivo a esquece.
-    function liveQuota(q) {
-      const next = state.live.mode === 'live' ? cleanQuota(q) : cleanQuota(null);
+    // V1-110 (#353): quem grava decide pelo modo (LIVE_QUOTA só ao vivo, SIM_QUOTA só fora); trocar de modo esquece a cota.
+    function setQuota(q) {
+      const next = cleanQuota(q);
       if (JSON.stringify(next) === JSON.stringify(state.quota)) return;
       state.quota = next;
       bus.emit('quota:changed', { quota: next });
@@ -8307,7 +8394,8 @@ const Core = (() => {
       if (a.nextSyncAt !== undefined) b.nextSyncAt = wNum(a.nextSyncAt);
       if (typeof a.readOnly === 'boolean') b.readOnly = a.readOnly;
       if (a.outbox !== undefined) b.outbox = Math.max(0, Math.min(200, wNum(a.outbox) || 0)); // K6
-      if (typeof a.notice === 'string' && a.notice) toast(wStr(srvTxt(a, 'notice'), 300), 'info'); // K6: aviso da reconexão
+      // K6: aviso da reconexão. V1-158 (#471): o de alterações descartadas fica na tela até ser fechado
+      if (typeof a.notice === 'string' && a.notice) toast(wStr(srvTxt(a, 'notice'), 300), 'info', null, null, /^kanban\.fila-descartada-/.test(a.noticeCode || ''));
     }
     function boardPatch(action) {
       for (const w of (Array.isArray(action.upserts) ? action.upserts : [])) {
@@ -10174,11 +10262,11 @@ const Core = (() => {
           return;
         }
         case 'LIVE_STATUS': {
-          const c = !!action.connected, mode = action.mode === 'live' ? 'live' : 'demo';
+          const c = !!action.connected, mode = action.mode === 'live' ? 'live' : 'demo', antes = state.live.mode;
           state.live = { connected: c, mode, error: action.error || null, launch: state.live.launch }; // launch: #151, não some ao reconectar
           if (mode === 'demo') liveCustomRoles([]); // V1-114: a Demo só tem os embutidos
+          if (mode !== antes) setQuota(null); // V1-110 (#353) e V1-162: antes do aviso, para o quadro nunca ver o valor do outro modo
           bus.emit('live:status', { connected: c, mode, error: state.live.error, launch: state.live.launch });
-          if (mode !== 'live') liveQuota(null); // V1-110 (#353)
           return;
         }
         // #151 (D3): o servidor diz se o lançador existe (true só no Windows). Sem o campo (servidor antigo), fica undefined e a UI não esconde nada.
@@ -10293,7 +10381,8 @@ const Core = (() => {
           return;
         case 'LIVE_TITLE': { const a = getAgent(action.agentId); if (a && a.live && a.isLeader && a.state !== 'TERMINATING') setLeaderTitle(a, String(action.title || '').replace(/\s+/g, ' ').trim().slice(0, 60)); return; } // V1-106 (#349)
         case 'LIVE_CAST': liveCast(action.cast, action.total); return; // H8 (#38)
-        case 'LIVE_QUOTA': liveQuota(action.quota); return; // V1-110 (#353)
+        case 'LIVE_QUOTA': if (state.live.mode === 'live') setQuota(action.quota); return; // V1-110 (#353)
+        case 'SIM_QUOTA': if (state.live.mode !== 'live') setQuota(action.quota); return; // V1-162 (#480)
         case 'LIVE_ROLE': { const a = action.agentId ? getAgent(action.agentId) : null; if (a && a.live && a.isLeader) setSessionRole(a, action.role === 'manager' || action.role === 'po' || action.role === 'lead' ? action.role : action.manager ? 'manager' : 'lead'); return; }
         case 'LIVE_SESSION': liveSession(action.session, !!action.instant); return;
         case 'LIVE_SPAWN': liveSpawn(action); projectCheck(!!action.instant); return;
@@ -10812,9 +10901,22 @@ const Core = (() => {
       store.dispatch({ type: 'CARD_DELETE', id: old.id, silent: true }); // arquivamento automático: sem toast
     }
 
+    // V1-162 (#480): cota de mentira da Demo. Só depende do tempo da simulação (não consome rng) e muda em degraus de 3 s.
+    // 5 h: 8% a 95% em 90 s e renova. Semanal: 22% a 97%, um ponto a cada 6 s. Começam em 35% e 66%.
+    let cotaDegrau = -1;
+    function cotaDemo() {
+      const st = store.getState(), degrau = Math.floor(now / 3000);
+      if (st.live.mode === 'live' || (degrau === cotaDegrau && st.quota.five_hour)) return;
+      cotaDegrau = degrau;
+      const p5 = (degrau + 9) % 30, p7 = (degrau + 88) % 152, agora = Date.now(), H = 3600 * 1000;
+      const janela = (percent, resta) => ({ percent, resetsAt: new Date(agora + resta).toISOString(), readAt: agora });
+      store.dispatch({ type: 'SIM_QUOTA', quota: { five_hour: janela(8 + p5 * 3, (30 - p5) / 30 * 5 * H), seven_day: janela(22 + Math.floor(p7 / 2), (152 - p7) / 152 * 7 * 24 * H) } });
+    }
+
     function tick(dt) {
       if (!enabled || !(dt > 0)) return;
       now += dt;
+      cotaDemo();
       runReplies();
       leadDecisions();
       runDemoSeed();
@@ -10909,6 +11011,7 @@ const Core = (() => {
       const d = DEMO_DECISIONS[demoSeed++];
       store.dispatch({ type: 'SESSION_ASK', agentId: cands[0].id, question: Object.assign({ files: [] }, d, { firstText: d.text }) });
     }
+    cotaDemo(); // V1-162: a Demo já abre com valor (ao vivo o store ignora)
     return { tick, setEnabled: (v) => { enabled = !!v; }, seedDecisions };
   }
 
@@ -12278,7 +12381,21 @@ const Core = (() => {
     return { start, stop, handleMessage, forget, setRole, setProfileRole, setAppearance, resetAppearances, saveCustomRoles, previewProfile, createProfile, setProfileRoleByKey, renameAgent, endSession, killSession, compact, cancelCompact, requestHandoff, useDraft, cancelHandoff, launch: launchSession, launchProjects, discardProposal, discardQueued, toDesktop, versao, versaoNova, atualizarPlugin, retry: retrySend, isRunning: () => running, board: boardClient.api };
   }
 
-  return { createEventBus, createStore, createSimDriver, createLiveDriver, feedGroups, screenOf, dashboardOf, buildCompactFocus, parseHandoff, HANDOFF_PROMPT, DEFAULT_RESUME, resolveRole, profileKeyOf, setUserRoles, modelMatches, cardFromWire, formatAgentName, parseAgentName, kanbanMatch, resolveAppearance, appearancePlan, quotaView };
+  // V1-164 (#482): área clicável de uma estação, em caixas [minX, minY, minZ, maxX, maxY, maxZ] no referencial do assento (origem no
+  // quadril, +Z rumo à mesa): mesa, faixa dos monitores e cadeira. `mesa` é a largura da mesa própria; sem ela (ilha), a estação fica
+  // só com a sua fatia do tampo compartilhado (um passo de fileira por meia largura), sem passar para as vizinhas.
+  function stationBoxes(monitors, mesa) {
+    const D = CONFIG.DIM, I = CONFIG.LAYOUT.island, ce = D.chairToDesk, top = D.deskHeight;
+    const meia = (mesa || I.rowPitch) / 2, fundo = mesa ? 0.9 : I.tableWidth / 2;
+    const mz = ce + (mesa ? 0.62 : 0.45), meiaTela = (monitors - 1) * 0.29 + 0.27;
+    return [
+      [-meia, 0, ce, meia, top + 0.02, ce + fundo],
+      [-meiaTela, top + 0.02, mz - 0.07, meiaTela, top + 0.48, mz + 0.07],
+      [-0.27, 0, -0.31, 0.27, 0.9, 0.25],
+    ];
+  }
+
+  return { createEventBus, createStore, createSimDriver, createLiveDriver, stationBoxes, feedGroups, screenOf, computadoresOrdem, computadoresNav, dashboardOf, buildCompactFocus, parseHandoff, HANDOFF_PROMPT, DEFAULT_RESUME, resolveRole, profileKeyOf, setUserRoles, modelMatches, cardFromWire, formatAgentName, parseAgentName, kanbanMatch, resolveAppearance, appearancePlan, quotaView };
 })();
 
 
@@ -12346,13 +12463,12 @@ const Chars = (() => {
   const geo = (key, make) => { let g = GEO.get(key); if (!g) { g = make(); GEO.set(key, g); } return g; };
   const sphereGeo = () => geo('sph', () => new THREE.SphereGeometry(1, 20, 14));
   const capsuleGeo = (r, len) => geo('cap' + r + '|' + len, () => new THREE.CapsuleGeometry(r, len, 5, 12));
-  const coneGeo = () => geo('cone', () => new THREE.ConeGeometry(1, 1, 7, 1));
 
   // Superelipsoide (esfera "quadradinha") com UV de esfera. n=2 → esfera perfeita.
   // jowl alarga a parte de baixo (bochechas cheias).
-  function superGeo(n, jowl, ps, pl, ts, tl) {
-    return geo(['sg', n, jowl, ps, pl, ts, tl].join('|'), () => {
-      const g = new THREE.SphereGeometry(1, 30, 22, ps, pl, ts, tl);
+  function superGeo(n, jowl, ps, pl, ts, tl, hs = 22) {
+    return geo(['sg', n, jowl, ps, pl, ts, tl, hs].join('|'), () => {
+      const g = new THREE.SphereGeometry(1, 30, hs, ps, pl, ts, tl);
       const pos = g.attributes.position, nor = g.attributes.normal, e = 2 / n;
       for (let i = 0; i < pos.count; i++) {
         const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
@@ -12792,74 +12908,163 @@ const Chars = (() => {
   }
 
   // ------------------------------------------------------------- cabelo
-  function addCone(parent, mat, pos, dir, len, rad) {
-    const m = new THREE.Mesh(coneGeo(), mat);
-    m.scale.set(rad, len, rad);
-    const d = dir.clone().normalize();
-    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
-    m.position.copy(pos).addScaledVector(d, len * 0.5);
-    parent.add(m);
-    return m;
+  // V1-178 (#497): as pontas são MECHAS que nascem de dentro da calota (base larga e rasa, sem degrau), acompanham a curva da cabeça e
+  // afinam num sentido comum de penteado. Cada mecha é um tubo curvo de seção achatada, montado já em coordenadas do centro da cabeça;
+  // a geometria é descartada quando o corpo é mesclado, então não custa nada por quadro.
+  const HAIR_C = { n: HEAD.n, R: HEAD.R, C: [0, 0, 0] };
+  const BASE_K = 1.052; // raio (relativo à cabeça) onde a mecha nasce; a calota fica em 1,065 a 1,075
+  // direção unitária (theta a partir do topo, phi com a frente em PI/2), na mesma convenção do superPoint
+  const dirOf = (theta, phi) => new THREE.Vector3(-Math.cos(phi) * Math.sin(theta), Math.cos(theta), Math.sin(phi) * Math.sin(theta));
+  const headPoint = (u, k) => superPoint(HAIR_C, Math.acos(clamp(u.y, -1, 1)), Math.atan2(u.z, -u.x), k).p;
+  const headK = (p) => Math.pow(Math.pow(Math.abs(p.x / HEAD.R[0]), HEAD.n) + Math.pow(Math.abs(p.y / HEAD.R[1]), HEAD.n) + Math.pow(Math.abs(p.z / HEAD.R[2]), HEAD.n), 1 / HEAD.n);
+  // com o fone: o ponto passaria para fora do arco ou de uma concha? (rente à calota, pode: a calota já encosta no fone)
+  function hitsPhones(p) {
+    const band = Math.abs(p.z) < 0.032 && p.y > 0.033 && Math.pow(p.x / 0.31, 2) + Math.pow((p.y - 0.04) / 0.296, 2) > 1;
+    const cup = Math.abs(p.x) > 0.279 && Math.hypot(p.y + 0.02, p.z) < 0.092;
+    return (band || cup) && headK(p) > 1.082;
+  }
+  // confere vértices e o interior de cada triângulo
+  function lockHitsPhones(g) {
+    const pos = g.attributes.position, ix = g.index, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), p = new THREE.Vector3();
+    for (let t = 0; t < ix.count; t += 3) {
+      a.fromBufferAttribute(pos, ix.getX(t)); b.fromBufferAttribute(pos, ix.getX(t + 1)); c.fromBufferAttribute(pos, ix.getX(t + 2));
+      for (let i = 0; i <= 5; i++) for (let j = 0; i + j <= 5; j++) {
+        p.copy(a).multiplyScalar((5 - i - j) / 5).addScaledVector(b, i / 5).addScaledVector(c, j / 5);
+        if (hitsPhones(p)) return true;
+      }
+    }
+    return false;
+  }
+  // path(t) = direção no t da mecha (0 base, 1 ponta); w = meia largura na base; lift = raio da ponta; puff = espessura
+  function lockGeo(path, w, lift, puff) {
+    const SEG = 3, M = 5, pos = [], idx = [];
+    const center = (t) => headPoint(path(t), BASE_K + (lift - BASE_K) * Math.pow(t, 1.7) + puff * 0.35 * Math.sin(PI * t));
+    const along = new THREE.Vector3(), across = new THREE.Vector3();
+    for (let i = 0; i < SEG; i++) {
+      const t = i / SEG, c = center(t);
+      along.subVectors(center(t + 0.06), center(Math.max(0, t - 0.06)));
+      across.crossVectors(along, c).normalize();
+      const half = w * (1 - Math.pow(t, 1.8)), k = headK(c);
+      const h = i === 0 ? 0.016 : puff * (1 - 0.6 * t);
+      // [lado, raio]: bordas rentes, dorso arredondado e quilha sempre enterrada na calota, para não aparecer vão por baixo:
+      // só o último terço (a ponta) se descola da cabeça
+      [[-1, k], [-0.48, k + h * 0.85], [0.48, k + h * 0.85], [1, k], [0, i === 0 ? 1.0 : BASE_K]].forEach(([s, raio]) => {
+        const p = c.clone().addScaledVector(across, s * half);
+        p.multiplyScalar(raio / headK(p));
+        pos.push(p.x, p.y, p.z);
+      });
+    }
+    const tip = center(1);
+    pos.push(tip.x, tip.y, tip.z);
+    for (let i = 0; i < SEG; i++) for (let j = 0; j < M; j++) {
+      const a = i * M + j, b = i * M + (j + 1) % M;
+      if (i === SEG - 1) idx.push(a, b, SEG * M);
+      else idx.push(a, b, a + M, b, b + M, a + M);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    g.userData.base = [0, 1, 2, 3, 4];
+    return g;
   }
   function buildHair(head, ap, hairG) {
     const style = ap.hairStyle || 'short';
     const base = ap.hair || '#5B3A24';
     const mats = [lam(base), lam(darken(base, 0.14)), lam(lighten(base, 0.14))];
     const r = rng((ap.seed || 1) * 7919 + 13);
-    const M = () => mats[Math.floor(r() * 3) % 3];
-    const capped = ap.accessory === 'cap';
     const g = new THREE.Group(); g.position.set(0, HEAD.C[1], 0); head.add(g); hairG.push(g);
-    const c0 = HEAD.C[1];
-    const at = (x, y, z) => new THREE.Vector3(x, y - c0, z); // relativo ao centro da cabeça (g)
-    void at;
 
     // calota base: topo (até a linha da testa) + casca de laterais/nuca (deixa livre só o rosto)
-    const capTop = new THREE.Mesh(superGeo(HEAD.n, 0, 0, TAU, 0, 0.375 * PI), mats[0]);
+    const capTop = new THREE.Mesh(superGeo(HEAD.n, 0, 0, TAU, 0, 0.375 * PI, 12), mats[0]);
     capTop.scale.set(HEAD.R[0] * 1.075, HEAD.R[1] * 1.075, HEAD.R[2] * 1.075); g.add(capTop);
-    const capSide = new THREE.Mesh(superGeo(HEAD.n, HEAD.jowl, PI / 2 + 0.95, TAU - 1.9, 0, 0.72 * PI), mats[0]);
+    const capSide = new THREE.Mesh(superGeo(HEAD.n, HEAD.jowl, PI / 2 + 0.95, TAU - 1.9, 0, 0.72 * PI, 18), mats[0]);
     capSide.scale.set(HEAD.R[0] * 1.065, HEAD.R[1] * 1.065, HEAD.R[2] * 1.065); g.add(capSide);
+    if (ap.accessory === 'cap') return; // o boné cobre o topo
 
-    // todos os tufos vivem em g (origem no centro da cabeça): reposiciona superPoint
-    const T = (theta, phi, len, rad, out, up, side, mat) => {
-      const sp = superPoint({ n: HEAD.n, R: HEAD.R, C: [0, 0, 0] }, theta, phi, 0.92);
-      const dir = sp.n.clone().multiplyScalar(out).add(new THREE.Vector3(side || 0, up || 0, 0));
-      return addCone(g, mat || M(), sp.p, dir, len, rad);
-    };
     const F = PI / 2; // frente (+Z)
-    if (capped) return; // o boné cobre o topo
+    const phones = ap.accessory === 'headphones';
+    // com o fone, a mecha que passaria pelo arco ou pelas conchas é deitada e encurtada; se ainda assim passar, fica de fora
+    const add = (path, w, liftPedido, puff) => {
+      // no alto da cabeça a ponta aparece contra o fundo: quanto mais em cima ela termina, menos se levanta
+      const lift = Math.min(liftPedido, 1.42 - Math.max(0, path(1).y - 0.6) * 0.4);
+      let geom = lockGeo(path, w, lift, puff);
+      if (phones && lockHitsPhones(geom)) {
+        geom.dispose();
+        geom = lockGeo((t) => path(t * 0.75), w, 1.075 + (lift - 1.075) * 0.35, puff * 0.4);
+        if (lockHitsPhones(geom)) { geom.dispose(); return; }
+      }
+      g.add(new THREE.Mesh(geom, mats[0]));
+    };
+    // mecha entre dois pontos (theta, phi); `bend` curva o meio dela para o lado (rad em phi)
+    const lock = (t0, p0, t1, p1, w, lift, puff, bend = 0) =>
+      add((t) => dirOf(lerp(t0, t1, t), lerp(p0, p1, t) + bend * Math.sin(PI * t)), w, lift, puff);
+    // redemoinho: no alto, um pouco para trás. `az` gira em volta dele (0 = para a frente) e `d` é a distância até ele
+    const crown = dirOf(0.14 * PI, 1.5 * PI);
+    const fwd = new THREE.Vector3(0, -crown.z, crown.y), side = new THREE.Vector3(1, 0, 0);
+    const around = (az, d) => crown.clone().multiplyScalar(Math.cos(d))
+      .addScaledVector(fwd, Math.sin(d) * Math.cos(az)).addScaledVector(side, Math.sin(d) * Math.sin(az));
+    const swirl = (az, d0, d1, w, lift, puff, twist) => add((t) => around(az + twist * t * t, lerp(d0, d1, t)), w, lift, puff);
+    // mechas que saem do redemoinho para fora e para trás; a frente fica para as mechas levantadas
+    const ring = (n, az0, d0, d1, w, lift, puff, twist, jit) => {
+      for (let i = 0; i < n; i++) {
+        const j = jit ? () => (r() - 0.5) * jit : () => 0;
+        const az = az0 + (i / n) * TAU + j(), tip = around(az + twist, d1);
+        if (tip.z > 0.2 && tip.y < 0.56) continue; // cairia na testa
+        swirl(az, d0 + j() * 0.3, d1 + j() * 0.45, w * (1 + j() * 0.5), lift + j() * 0.2, puff, twist + j() * 1.6);
+      }
+    };
+    const sides = (t1, w, lift, puff) => { // costeletas, rentes à lateral
+      for (const s of [-1, 1]) lock(0.37 * PI, F + s * 1.2, t1, F + s * 1.3, w, lift, puff, s * 0.06);
+    };
+    const bangs = (n, spread, t0, t1, sweep, w, lift, puff) => { // franja: termina acima das sobrancelhas
+      for (let i = 0; i < n; i++) {
+        const u = n > 1 ? i / (n - 1) - 0.5 : 0;
+        lock(t0, F + u * spread - sweep, t1 - 0.025 * PI * (i % 2), F + u * spread * 1.05 + sweep, w, lift, puff, sweep * 0.3);
+      }
+    };
     switch (style) {
       case 'spiky': {
-        T(0.02 * PI, 0, 0.105, 0.085, 1, 0, 0, mats[2]);
-        for (let i = 0; i < 6; i++) T(0.2 * PI, (i / 6) * TAU + 0.3, 0.12, 0.08, 1, 0.5);
-        for (let i = 0; i < 9; i++) T(0.36 * PI, (i / 9) * TAU + 0.1, 0.11, 0.075, 1, 0.15);
-        T(0.33 * PI, F - 0.35, 0.11, 0.06, 1, -0.2); T(0.33 * PI, F + 0.35, 0.11, 0.06, 1, -0.2);
+        ring(6, 0.5, 0.01 * PI, 0.19 * PI, 0.084, 1.37, 0.13, 0.3);
+        ring(9, 0.2, 0.12 * PI, 0.38 * PI, 0.084, 1.37, 0.12, 0.25);
+        ring(11, 0, 0.28 * PI, 0.51 * PI, 0.078, 1.25, 0.1, 0.2);
+        // frente levantada: nasce na linha do cabelo e sobe
+        for (let i = -2; i <= 2; i++) {
+          const p = F + i * 0.36, m = 1 - Math.abs(i) * 0.3;
+          lock(0.33 * PI, p, (0.18 + 0.02 * Math.abs(i)) * PI, p + 0.18 + i * 0.1, 0.074, 1.3 + 0.17 * m, 0.14, -0.05);
+        }
+        for (let i = -1; i <= 1; i++) lock(0.21 * PI, F + i * 0.75, 0.08 * PI, F + i * 0.95 + 0.5, 0.082, 1.33, 0.13); // topo, atrás do topete
+        for (const s of [-1, 1]) lock(0.3 * PI, F + s * 1.05, 0.46 * PI, F + s * 1.75, 0.07, 1.23, 0.1); // sobre as orelhas, para trás
+        break;
+      }
+      case 'messy': {
+        ring(6, r() * TAU, 0.01 * PI, 0.21 * PI, 0.08, 1.27, 0.1, 0.2, 0.55);
+        ring(9, r() * TAU, 0.13 * PI, 0.39 * PI, 0.077, 1.26, 0.09, 0.1, 0.7);
+        ring(11, r() * TAU, 0.29 * PI, 0.52 * PI, 0.075, 1.19, 0.08, 0, 0.7);
+        const lado = r() < 0.5 ? -1 : 1; // franja desalinhada, jogada para um lado
+        for (let i = 0; i < 4; i++) {
+          const p = F - 0.55 + i * 0.37 + (r() - 0.5) * 0.15;
+          lock(0.22 * PI, p - lado * 0.3, (0.32 + r() * 0.04) * PI, p + lado * (0.3 + r() * 0.2), 0.068, 1.22 + r() * 0.1, 0.11, lado * 0.1);
+        }
         break;
       }
       case 'fringe': {
-        for (let i = 0; i < 7; i++) {
-          const ph = F - 0.78 + (i / 6) * 1.56, mid = 1 - Math.abs(i - 3) / 4;
-          T(0.34 * PI, ph, 0.12 + 0.03 * mid, 0.065, 0.55, -1.25 - 0.3 * mid, Math.sin(ph - F) * 0.6);
-        }
-        T(0.5 * PI, F - 1.35, 0.15, 0.07, 1.2, -1.1, -0.2); T(0.5 * PI, F + 1.35, 0.15, 0.07, 1.2, -1.1, 0.2);
-        for (let i = 0; i < 4; i++) T(0.18 * PI, i * 1.6, 0.07, 0.07, 1, 0.3);
+        bangs(7, 1.55, 0.22 * PI, 0.385 * PI, 0.06, 0.055, 1.11, 0.075);
+        sides(0.6 * PI, 0.055, 1.1, 0.06);
+        ring(7, 0.45, 0.04 * PI, 0.34 * PI, 0.085, 1.1, 0.055, 0.3);
         break;
       }
       case 'side_part': {
         const sw = new THREE.Mesh(sphereGeo(), mats[2]);
-        sw.scale.set(0.24, 0.075, 0.15); sw.position.set(-0.06, 0.205, 0.17); sw.rotation.set(0.35, 0, 0.32); g.add(sw);
+        sw.scale.set(0.24, 0.075, 0.15); sw.position.set(-0.06, 0.222, 0.165); sw.rotation.set(0.35, 0, 0.3); g.add(sw);
         const sw2 = new THREE.Mesh(sphereGeo(), mats[1]);
-        sw2.scale.set(0.12, 0.06, 0.1); sw2.position.set(0.15, 0.2, 0.2); sw2.rotation.set(0.5, 0, -0.5); g.add(sw2);
-        for (let i = 0; i < 5; i++) T(0.3 * PI, F - 0.9 + i * 0.45, 0.1, 0.07, 0.8, -0.6, -0.5);
-        T(0.5 * PI, F - 1.35, 0.14, 0.07, 1.2, -1.1, -0.2); T(0.5 * PI, F + 1.35, 0.14, 0.07, 1.2, -1.1, 0.2);
-        for (let i = 0; i < 4; i++) T(0.2 * PI, i * 1.6 + 0.4, 0.07, 0.07, 1, 0.4);
-        break;
-      }
-      case 'messy': {
-        for (let i = 0; i < 18; i++) {
-          const th = (0.08 + r() * 0.42) * PI, ph = r() * TAU;
-          T(th, ph, 0.08 + r() * 0.09, 0.055 + r() * 0.035, 1, 0.1 + r() * 0.4, (r() - 0.5) * 0.9);
+        sw2.scale.set(0.12, 0.06, 0.1); sw2.position.set(0.15, 0.205, 0.2); sw2.rotation.set(0.5, 0, -0.5); g.add(sw2);
+        sides(0.59 * PI, 0.055, 1.1, 0.06);
+        for (let i = 0; i < 4; i++) { // fios penteados da risca para o outro lado
+          const z = 0.3 - i * 0.36;
+          const a = new THREE.Vector3(0.42, 0.9, z).normalize(), b = new THREE.Vector3(-0.85, 0.5, z - 0.3).normalize();
+          add((t) => a.clone().lerp(b, t).normalize(), 0.066, 1.13, 0.065);
         }
-        for (let i = 0; i < 4; i++) T(0.34 * PI, F - 0.6 + i * 0.4, 0.09, 0.06, 0.7, -0.9, (r() - 0.5));
         break;
       }
       case 'bun': {
@@ -12867,14 +13072,14 @@ const Chars = (() => {
         bun.scale.setScalar(0.095); bun.position.set(0, 0.255, -0.115); g.add(bun);
         const band = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.02, 6, 14), lam('#E85D75'));
         band.position.set(0, 0.21, -0.1); band.rotation.x = 0.7; g.add(band);
-        for (let i = 0; i < 6; i++) { const ph = F - 0.7 + (i / 5) * 1.4; T(0.34 * PI, ph, 0.09, 0.06, 0.6, -1.0, Math.sin(ph - F) * 0.5); }
-        T(0.5 * PI, F - 1.35, 0.13, 0.06, 1.2, -1.1, -0.2); T(0.5 * PI, F + 1.35, 0.13, 0.06, 1.2, -1.1, 0.2);
+        bangs(6, 1.45, 0.24 * PI, 0.375 * PI, -0.05, 0.052, 1.1, 0.06);
+        sides(0.57 * PI, 0.045, 1.095, 0.05);
         break;
       }
       default: { // short
-        for (let i = 0; i < 7; i++) T(0.3 * PI, F - 0.85 + (i / 6) * 1.7, 0.075, 0.07, 1, -0.55);
-        for (let i = 0; i < 6; i++) T(0.14 * PI, i * 1.05, 0.06, 0.07, 1, 0.4);
-        T(0.5 * PI, F - 1.35, 0.09, 0.06, 1.2, -0.8, -0.2); T(0.5 * PI, F + 1.35, 0.09, 0.06, 1.2, -0.8, 0.2);
+        bangs(7, 1.65, 0.25 * PI, 0.37 * PI, 0.05, 0.052, 1.11, 0.065);
+        ring(6, 0.5, 0.05 * PI, 0.27 * PI, 0.078, 1.11, 0.055, 0.35);
+        sides(0.52 * PI, 0.05, 1.095, 0.05);
       }
     }
   }
@@ -13391,6 +13596,7 @@ const World = (() => {
 .w-badge{display:flex;flex-direction:column;align-items:center;gap:3px;font:600 11px/1.1 system-ui,'Segoe UI',sans-serif;color:#4A3A30;user-select:none;pointer-events:none;white-space:nowrap;transition:opacity .25s}
 .w-badge-card{display:flex;align-items:center;gap:5px;padding:3px 8px 3px 6px;border-radius:999px;background:rgba(255,251,245,.95);box-shadow:0 2px 6px rgba(90,60,40,.25);border:1.5px solid rgba(90,60,40,.10)}
 .w-badge-dot{width:9px;height:9px;border-radius:50%;flex:none}
+.w-alvo{max-width:240px;padding:4px 10px;border-radius:999px;background:#FFB020;color:#2B2106;font:700 11.5px/1.2 system-ui,'Segoe UI',sans-serif;box-shadow:0 2px 6px rgba(90,60,40,.3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;user-select:none}
 .w-badge-name{font-weight:700;letter-spacing:.1px}
 .w-badge-role{font-size:9px;font-weight:700;opacity:.65;letter-spacing:.4px}
 .w-badge-model{display:none;font-size:9px;font-weight:700;line-height:13px;padding:0 5px;border-radius:7px;color:#fff;letter-spacing:.2px}
@@ -14031,7 +14237,7 @@ const World = (() => {
       rb(g, 0.34, 0.025, 0.12, '#F1ECE4', 0, top + 0.0125, ce + 0.13, 0.015);
       rb(g, 0.06, 0.03, 0.09, '#F1ECE4', 0.28, top + 0.015, ce + 0.15, 0.02);
       const mug = cyl(g, 0.045, 0.04, 0.09, o.mugColor || '#7BB9C9', -0.3, top + 0.045, ce + 0.22, 12);
-      return { group: g, seatMat, screens, mug };
+      return { group: g, seatMat, screens, mug, boxes: Core.stationBoxes(n, o.desk ? o.deskW : 0) };
     }
     function drawArchitectScreen(m) {
       const c = m.ctx; c.fillStyle = '#EDE9F5'; c.fillRect(0, 0, SCREEN_W, SCREEN_H);
@@ -14408,11 +14614,12 @@ const World = (() => {
       clearTimeout(qb.timer); qb.timer = 0;
       if (!qb.mesh) return;
       const has = typeof Cota !== 'undefined', now = Date.now(); // build parcial de dev (sem 34-cota.js): só a placa
-      const view = has ? Core.quotaView(store.getState().quota, now) : null;
-      const js = has ? Cota.janelas(view, now) : [], sig = has ? Cota.assinatura(js) : '';
+      const st = store.getState(), sim = st.live.mode !== 'live'; // V1-162: fora do ao vivo o valor é de mentira e não vence
+      const view = has ? Core.quotaView(st.quota, now, sim) : null;
+      const js = has ? Cota.janelas(view, now, sim) : [], sig = has ? Cota.assinatura(js) : '';
       qb.windows = js;
       if (sig !== qb.sig) { qb.sig = sig; drawQuota(js); wake(); }
-      const fim = has ? Cota.vencimento(view) : null;
+      const fim = has && !sim ? Cota.vencimento(view) : null;
       if (fim != null) qb.timer = setTimeout(refreshQuota, Math.min(Math.max(0, fim - now) + 50, QB_TETO));
     }
     // anel: diâmetro externo 284 px e traço de 62 px; cores e sinais vêm de Cota.FAIXAS (luminâncias diferentes: leem-se em cinza)
@@ -14480,6 +14687,12 @@ const World = (() => {
           if (num) { c.fillStyle = '#6B5A4C'; font(600, 36); c.fillText(num, x + wr + 18, y + 7, 460 - wr - 18); }
           if (j.status !== 'ok') { c.textAlign = 'center'; c.fillStyle = j.status === 'stale' ? '#8A4B00' : '#5B4636'; font(800, 34); c.fillText(j.estado, cx, 616, 460); }
         });
+        // V1-162 (#480): marca da Demo no alto do painel, sobre a divisória e entre os anéis (que param em x = 401 e 623)
+        if (js[0].sim) {
+          c.fillStyle = '#E4D3BC'; rrect(c, QB_CW / 2 - 100, 244, 200, 50, 25); c.fill();
+          c.strokeStyle = '#8E6038'; c.lineWidth = 4; rrect(c, QB_CW / 2 - 100, 244, 200, 50, 25); c.stroke();
+          c.textAlign = 'center'; c.fillStyle = '#3E3128'; font(800, 32); c.fillText(tr('Simulação'), QB_CW / 2, 270, 178);
+        }
         c.restore();
       }
       qb.tex.needsUpdate = true;
@@ -15336,9 +15549,96 @@ const World = (() => {
       if (u.kind === 'architect') return { kind: 'architect' };
       if (u.kind === 'quota') return { kind: 'quota' };
       if (u.kind === 'kanban') { const cid = kbCardAt(); return cid ? { kind: 'kanban', cardId: cid } : { kind: 'kanban' }; }
-      // V1-107 (#350): o monitor abre a tela do computador; sem ninguém na mesa, a tela "Mesa livre"
-      if (u.stationId) { const st = store.getStation(u.stationId); return !st ? { kind: 'none' } : st.occupantId ? { kind: 'monitor', screen: true, agentId: st.occupantId, stationId: st.id } : { kind: 'monitor', screen: true, stationId: st.id }; }
+      if (u.stationId) return pickStation(u.stationId);
       return { kind: 'none' };
+    }
+    // V1-107 (#350): o monitor abre a tela do computador. V1-164 (#482): mesa vazia não abre nada, salvo a do Gerente (painel da equipe).
+    function pickStation(id) {
+      const st = store.getStation(id);
+      if (!st) return { kind: 'none' };
+      if (st.occupantId && store.getAgent(st.occupantId)) return { kind: 'monitor', screen: true, agentId: st.occupantId, stationId: st.id };
+      return st.kind === 'manager' ? { kind: 'monitor', screen: true, stationId: st.id } : { kind: 'none' };
+    }
+
+    // ---------------- V1-164 (#482): a estação inteira é clicável, com destaque e etiqueta no hover
+    // Sem malha na cena: cada conjunto de assento guarda as caixas no próprio referencial e o raio é levado até lá, o que segue o móvel
+    // arrastado, a ilha nova e a animação.
+    const rayLocal = new THREE.Ray(), invM = new THREE.Matrix4(), caixa = new THREE.Box3(), pCaixa = new THREE.Vector3();
+    function estacaoNoRaio() { // usa o raio do último hitAt
+      let melhor = null, dist = Infinity;
+      stationObjs.forEach((o, id) => {
+        if (o.pop < 1) return; // conjunto ainda surgindo
+        const g = o.set.group; g.updateWorldMatrix(true, false);
+        rayLocal.copy(ray.ray).applyMatrix4(invM.copy(g.matrixWorld).invert());
+        for (const b of o.set.boxes) {
+          caixa.min.set(b[0], b[1], b[2]); caixa.max.set(b[3], b[4], b[5]);
+          if (!rayLocal.intersectBox(caixa, pCaixa)) continue;
+          const d = pCaixa.applyMatrix4(g.matrixWorld).distanceToSquared(ray.ray.origin);
+          if (d < dist) { dist = d; melhor = id; }
+        }
+      });
+      return melhor;
+    }
+    // o que um clique em (x, y) abre; o hover usa a mesma função, então onde destaca o clique abre o mesmo alvo
+    function alvoEm(cx, cy) {
+      const obj = hitAt(cx, cy);
+      if (obj) return pickPayload(obj);
+      const id = estacaoNoRaio(); // segunda passada: só quando o raio não acerta nenhum outro alvo
+      return id ? pickStation(id) : { kind: 'none' };
+    }
+    // um destaque e uma etiqueta para todas as estações, invisíveis (nenhum draw call) fora do hover
+    // Dois planos horizontais, no tampo e no chão sob a cadeira: miolo âmbar leve e uma moldura em faixa de malha em volta dele
+    // (linha de 1 px parecia desenho técnico). Geometria fixa, só as posições mudam: 2 draw calls no hover, nada alocado por quadro.
+    const hlGeo = (quads) => new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(quads * 18), 3));
+    const hlMat = (extra) => new THREE.MeshBasicMaterial(Object.assign({ color: '#FFB020', toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }, extra));
+    const hlFill = new THREE.Mesh(hlGeo(2), hlMat({ transparent: true, opacity: 0.18, depthWrite: false }));
+    const hlLine = new THREE.Mesh(hlGeo(8), hlMat());
+    const hl = new THREE.Group(); hl.add(hlFill, hlLine); hl.visible = false; hl.matrixAutoUpdate = false; scene.add(hl);
+    for (const m of [hlFill, hlLine]) { m.frustumCulled = false; m.renderOrder = 3; }
+    const tagEl = document.createElement('div'); tagEl.className = 'w-alvo';
+    const tag = new CSS2DObject(tagEl); tag.center.set(0.5, 1); tagEl.style.pointerEvents = 'none'; tag.visible = false; scene.add(tag);
+    let alvoId = null;
+    // retângulo horizontal (2 triângulos virados para cima) a partir do vértice i da lista
+    function hlQuad(p, i, x0, x1, z0, z1, y) {
+      let k = i * 3;
+      p[k++] = x0; p[k++] = y; p[k++] = z0; p[k++] = x0; p[k++] = y; p[k++] = z1; p[k++] = x1; p[k++] = y; p[k++] = z1;
+      p[k++] = x0; p[k++] = y; p[k++] = z0; p[k++] = x1; p[k++] = y; p[k++] = z1; p[k++] = x1; p[k++] = y; p[k] = z0;
+    }
+    // plano n (0 = tampo, 1 = chão): o miolo e as quatro faixas da moldura, sem sobreposição
+    function hlPlano(n, x0, x1, z0, z1, y) {
+      const L = 0.035, f = hlFill.geometry.attributes.position.array, m = hlLine.geometry.attributes.position.array, v = n * 24;
+      hlQuad(f, n * 6, x0 + L, x1 - L, z0 + L, z1 - L, y);
+      hlQuad(m, v, x0, x1, z0, z0 + L, y); hlQuad(m, v + 6, x0, x1, z1 - L, z1, y);
+      hlQuad(m, v + 12, x0, x0 + L, z0 + L, z1 - L, y); hlQuad(m, v + 18, x1 - L, x1, z0 + L, z1 - L, y);
+    }
+    function moldarDestaque(boxes) {
+      const mesa = boxes[0], cad = boxes[2];
+      // tampo: recuo para não passar por cima do friso central da ilha nem encostar na estação vizinha; a caixa acaba 2 cm acima do tampo
+      const R = 0.03;
+      hlPlano(0, mesa[0] + R, mesa[3] - R, mesa[2] + R, mesa[5] - R, mesa[4] - 0.014);
+      // chão: um pouco além da cadeira, acima do tapete (y 0.012) e da marca de mesa emprestada (y 0.03)
+      const M = 0.12;
+      hlPlano(1, cad[0] - M, cad[3] + M, cad[2] - M, cad[5] + M, 0.036);
+      hlFill.geometry.attributes.position.needsUpdate = true; hlLine.geometry.attributes.position.needsUpdate = true;
+    }
+    // só trabalha quando o alvo (ou o nome na etiqueta, ou o lugar dele) muda
+    function destacar(id) {
+      const o = id ? stationObjs.get(id) : null;
+      if (!o) {
+        if (!alvoId) return;
+        alvoId = null; hl.visible = tag.visible = false;
+        labelGate.forget('alvo'); labelGate.mark(); wake(); return;
+      }
+      const st = o.st, ag = st.occupantId ? store.getAgent(st.occupantId) : null, g = o.set.group;
+      const texto = st.kind === 'manager' ? tr('Ver o painel da equipe') : tr('Ver a tela de {nome}', { nome: ag ? ag.name : '' });
+      if (id === alvoId && texto === tagEl.textContent && hl.matrix.equals(g.matrixWorld)) return;
+      alvoId = id;
+      moldarDestaque(o.set.boxes);
+      hl.matrix.copy(g.matrixWorld); hl.matrixWorldNeedsUpdate = true; hl.visible = true;
+      tagEl.textContent = texto;
+      const tela = o.set.boxes[1];
+      tag.position.set(0, tela[4] + 0.08, (tela[2] + tela[5]) / 2).applyMatrix4(g.matrixWorld); tag.visible = true;
+      labelGate.mark(); wake();
     }
 
     // ---------------- modo edição de móveis (Parte B do contrato v1.2)
@@ -15441,7 +15741,7 @@ const World = (() => {
     }
     function setEditMode(on) {
       on = !!on; if (on === editMode) return;
-      editMode = on; wake();
+      editMode = on; wake(); destacar(null);
       if (!on) {
         endDrag(true); hovItem = null; clearSelection();
         itemList.forEach((it) => { it.flash = 0; if (it.mode !== 0) applyMode(it, 0); });
@@ -15553,6 +15853,7 @@ const World = (() => {
 
     dom.addEventListener('pointerdown', (e) => {
       down = { x: e.clientX, y: e.clientY, t: performance.now() };
+      destacar(null);
       if (!editMode || e.button !== 0 || drag) return;
       const h = editHit(e.clientX, e.clientY);
       if (h.item && startDrag(h.item, e)) { e.stopImmediatePropagation(); }
@@ -15568,12 +15869,12 @@ const World = (() => {
           else if (!h.item) { clearSelection(); bus.emit('world:pick', { kind: 'none' }); }
           return;
         }
-        bus.emit('world:pick', pickPayload(hitAt(e.clientX, e.clientY)));
+        bus.emit('world:pick', alvoEm(e.clientX, e.clientY));
       } catch (err) { console.warn('World: pick', err); }
     });
-    dom.addEventListener('pointercancel', () => { if (drag) endDrag(true); });
+    dom.addEventListener('pointercancel', () => { down = null; destacar(null); if (drag) endDrag(true); });
     dom.addEventListener('pointermove', (e) => { lastMove = e; if (drag) moveDrag(e); });
-    dom.addEventListener('pointerleave', () => { lastMove = null; if (!drag) dom.style.cursor = ''; });
+    dom.addEventListener('pointerleave', () => { lastMove = null; destacar(null); if (!drag) dom.style.cursor = ''; });
     dom.addEventListener('wheel', (e) => { if (!drag) return; e.preventDefault(); e.stopImmediatePropagation(); rotateSelected(e.deltaY < 0 ? 15 : -15); }, { capture: true, passive: false });
     function updateHover(dt) {
       hoverAcc += dt; if (hoverAcc < 0.06 || !lastMove || down || drag) return; hoverAcc = 0;
@@ -15582,8 +15883,11 @@ const World = (() => {
         hovItem = h.item; dom.style.cursor = h.item ? 'grab' : h.agent ? 'pointer' : '';
         return;
       }
-      const o = hitAt(lastMove.clientX, lastMove.clientY), p = pickPayload(o);
+      // toque não tem hover; e com um diálogo (ou painel) por cima do ponteiro parado, a cena por baixo não destaca
+      const livre = lastMove.pointerType !== 'touch' && document.elementFromPoint(lastMove.clientX, lastMove.clientY) === dom;
+      const p = livre ? alvoEm(lastMove.clientX, lastMove.clientY) : { kind: 'none' };
       dom.style.cursor = p.kind === 'none' ? '' : 'pointer';
+      destacar(p.kind === 'monitor' ? p.stationId : null);
     }
 
 
@@ -15672,6 +15976,7 @@ const World = (() => {
         const vis = _lp.z > -1 && _lp.z < 1;
         labelGate.sample(av.id, vis ? _lp.x * hw : 1e9, vis ? _lp.y * hh : 1e9);
       });
+      if (alvoId) { _lp.setFromMatrixPosition(tag.matrixWorld).project(camera); labelGate.sample('alvo', _lp.x * hw, _lp.y * hh); }
       if (labelGate.decide()) {
         // V1-99 (#343): câmera longe com escritório cheio recolhe os crachás; a folga (LONGE_SAI < LONGE_ENTRA) evita piscar no limiar
         crachasLonge = avatars.size > CRACHAS_CHEIOS && camera.position.distanceTo(controls.target) > (crachasLonge ? LONGE_SAI : LONGE_ENTRA);
@@ -15694,6 +15999,8 @@ const World = (() => {
       setEditMode, isEditMode: () => editMode, rotateSelected, resetLayout, avisarAjuste, clearSelection, hasIslandRoom, forgetIslandPosition, keepLayout,
       getSelectedItem: () => (selItem ? itemInfo(selItem) : null),
       cancelDrag: () => endDrag(true), getLayout, getAvatarPos, dispose,
+      estacaoInfo: (id) => { const o = stationObjs.get(id); if (!o) return null; o.set.group.updateWorldMatrix(true, false); return { boxes: o.set.boxes.map((b) => b.slice()), matriz: o.set.group.matrixWorld.toArray() }; }, // V1-164 (teste): área clicável da estação
+      destaqueInfo: () => ({ stationId: alvoId, texto: tag.visible ? tagEl.textContent : '', visivel: hl.visible && tag.visible }), // V1-164 (teste)
       quotaInfo: () => ({ draws: qb.draws, windows: qb.windows.map((j) => Object.assign({}, j)) }), // V1-125 (teste): o que está escrito no quadro e quantas vezes redesenhou
       kanbanInfo: () => ({ columns: kbColumns().map((c) => ({ id: c.id, label: c.label })), draws: kbDraws, rects: kb.rects.slice(), ids: kb.ids.slice() }), // K9 (teste): colunas desenhadas no quadro 3D e quantas vezes redesenhou; K11 (teste): retângulos dos cartões (px do canvas) e ids
     };
@@ -15758,8 +16065,9 @@ const Cota = (() => {
     return tr('última leitura há {h} h {m} min', { h: Math.floor(min / 60), m: min % 60 });
   }
 
+  // `sim` (V1-162): fora do ao vivo os valores são de mentira; não há leitura a datar e o quadro leva a marca.
   // [{ id, status, rotulo, pct (inteiro ou null), faixa (só em 'ok', senão null), pctTexto, ultimo, estado, renova, renovaCompleta, leitura }]
-  function janelas(view, now) {
+  function janelas(view, now, sim) {
     return JANELAS.map((id) => {
       const v = (view && view[id]) || { status: 'unavailable' };
       const status = v.status, sem = status === 'unavailable';
@@ -15773,12 +16081,13 @@ const Cota = (() => {
         estado: ESTADO[status](),
         renova: fim == null ? '' : quando(curto(id, fim)),
         renovaCompleta: fim == null ? '' : quando(completo(fim)),
-        leitura: sem ? '' : leitura(v.readAt, now),
+        leitura: sem || sim ? '' : leitura(v.readAt, now),
+        ...(sim ? { sim: true } : {}),
       };
     });
   }
   // o que está DESENHADO no quadro 3D: ele só redesenha quando isto muda (a renovação só aparece no diálogo)
-  const assinatura = (js) => JSON.stringify(js.map((j) => [j.status, j.pct]));
+  const assinatura = (js) => JSON.stringify(js.map((j) => (j.sim ? [j.status, j.pct, 1] : [j.status, j.pct])));
   // próximo instante (ms) em que uma leitura em dia passa a desatualizada; null = nenhuma
   function vencimento(view) {
     let out = null;
@@ -15811,9 +16120,10 @@ const Cota = (() => {
     const { back, dlg, moldura, title, meta, fechar, close } = base;
     dlg.classList.add('ui-qt');
     title.textContent = tr('Cota do Claude');
-    meta.textContent = tr('A cota é da conta, não do projeto.');
     const corpo = el('div', 'ui-qt-body');
     for (const [k, v] of [['tabindex', '0'], ['role', 'region'], ['aria-label', tr('Janelas da cota')]]) corpo.setAttribute(k, v);
+    const aviso = el('p', 'ui-qt-sim', tr('Valores de simulação: não são a sua cota.')); // V1-162 (#480): só fora do ao vivo
+    corpo.appendChild(aviso);
     const blocos = JANELAS.map((id) => {
       const s = el('section', 'ui-qt-box'); s.dataset.kind = id;
       const num = el('p', 'ui-qt-num'), ult = el('span', 'ui-qt-last'), pct = el('strong', 'ui-qt-pct');
@@ -15830,15 +16140,17 @@ const Cota = (() => {
     for (const t of [
       tr('A fonte informa só o percentual e o horário da renovação, sem limite em tokens.'),
       tr('É normal ficar indisponível antes da primeira resposta de uma sessão.'),
-      tr('No modo Demo não há leitura.'),
+      tr('No modo Demo os valores são de simulação.'),
     ]) notas.appendChild(el('li', null, t));
     corpo.appendChild(notas);
     moldura.appendChild(corpo);
 
     function paint() {
       if (back.hidden) return;
-      const now = Date.now();
-      janelas(Core.quotaView(store.getState().quota, now), now).forEach((j, i) => {
+      const now = Date.now(), st = store.getState(), sim = st.live.mode !== 'live';
+      aviso.hidden = !sim;
+      escrever(meta, sim ? tr('Demonstração: nenhuma conta é consultada.') : tr('A cota é da conta, não do projeto.'));
+      janelas(Core.quotaView(st.quota, now, sim), now, sim).forEach((j, i) => {
         const b = blocos[i], sem = j.status === 'unavailable';
         b.s.dataset.status = j.status;
         escrever(b.ult, j.ultimo);
@@ -17360,8 +17672,17 @@ const Tela = (() => {
   }
 
   function create({ store, root, on, schedule, md, roleOf, modelOf, stateLabel, abrirAgente }) {
-    const base = casca({ root, tituloId: 'ui-tela-title', xLabel: tr('Fechar a tela'), aoFechar: () => { agente = null; limpar(); } }); // nada da conversa fica na página
-    const { back, moldura, title, meta, fechar, close } = base;
+    const base = casca({ root, tituloId: 'ui-tela-title', xLabel: tr('Fechar a tela'), aoFechar: () => { agente = null; seq = []; anuncio.textContent = ''; limpar(); } }); // nada da conversa fica na página
+    const { back, dlg, moldura, head, title, meta, fechar, close } = base;
+    dlg.classList.add('ui-tela-pc');
+    // V1-165 (#483): anterior, posição e próximo no cabeçalho, sem fechar a tela
+    const nav = el('div', 'ui-tela-nav');
+    const antes = button('ui-btn ui-btn-sm ui-tela-ant', tr('‹ Anterior'), tr('Agente anterior'));
+    const posicao = el('span', 'ui-tela-pos');
+    const depois = button('ui-btn ui-btn-sm ui-tela-prox', tr('Próximo ›'), tr('Próximo agente'));
+    nav.append(antes, posicao, depois);
+    head.insertBefore(nav, fechar);
+    const anuncio = el('div', 'ui-sr-only'); anuncio.setAttribute('role', 'status');
     const pend = el('div', 'ui-tela-pend'); pend.hidden = true; pend.setAttribute('role', 'status');
     const pendTxt = el('span');
     const pendBtn = button('ui-btn ui-btn-primary ui-btn-sm ui-tela-pend-btn');
@@ -17371,7 +17692,7 @@ const Tela = (() => {
     const corpo = el('div', 'ui-tela-corpo');
     for (const [k, v] of [['tabindex', '0'], ['role', 'region'], ['aria-label', tr('Conversa')]]) corpo.setAttribute(k, v);
     const limite = el('p', 'ui-tela-limite', tr('Mostrando os últimos {n} itens', { n: 120 })); limite.hidden = true;
-    const vazio = el('p', 'ui-tela-vazio'); vazio.hidden = true;
+    const vazio = el('p', 'ui-tela-vazio', tr('Sem registro')); vazio.hidden = true;
     const lista = el('div', 'ui-tela-lista');
     corpo.append(limite, vazio, lista);
     const irFim = button('ui-btn ui-btn-sm ui-tela-irfim', tr('Ir ao fim')); irFim.hidden = true;
@@ -17380,9 +17701,10 @@ const Tela = (() => {
     const nota = el('span', 'ui-tela-nota', tr('Visão do escritório (resumo), não o app real'));
     const painel = button('ui-btn ui-btn-sm ui-tela-painel', tr('Abrir painel do agente'));
     foot.append(nota, painel);
-    moldura.append(pend, fim, meio, foot);
+    moldura.append(pend, fim, meio, foot, anuncio);
 
     let agente = null;
+    let seq = []; // ids na ordem tirada na abertura (quem chega entra no fim)
     let feitos = new WeakMap(); // ref do item -> { sig, no }
     let grupos = new WeakMap(); // ref de uma ferramenta -> <details> do bloco dela
 
@@ -17502,12 +17824,45 @@ const Tela = (() => {
       soltar(painel, !vivo);
       painel.disabled = !vivo;
     }
+    function vizinhos() {
+      const vivos = store.getState().agents.filter((a) => a.state !== 'TERMINATING').map((a) => a.id);
+      const r = Core.computadoresNav(seq, vivos, agente.id);
+      seq = r.seq;
+      return r;
+    }
+    function paintNav() {
+      if (back.hidden || !agente) return;
+      const r = vizinhos();
+      for (const [b, id] of [[antes, r.anterior], [depois, r.proximo]]) { soltar(b, !id); b.disabled = !id; }
+      const txt = r.pos ? tr('{n} de {total}', { n: r.pos, total: r.total }) : '';
+      if (posicao.textContent !== txt) posicao.textContent = txt;
+    }
+    // troca o agente na mesma moldura; o foco fica no botão usado (ou vai para a conversa, se o que o tinha vai sumir ou desligar)
+    function trocar(lado) {
+      if (back.hidden || !agente) return;
+      const a = store.getAgent(vizinhos()[lado]);
+      if (!a) return;
+      soltar(document.activeElement, lista.contains(document.activeElement));
+      agente = a;
+      limpar();
+      paint();
+      corpo.scrollTop = corpo.scrollHeight;
+      paintIrFim();
+      const r = vizinhos();
+      anuncio.textContent = tr('{nome}: {n} de {total}', { nome: a.name, n: r.pos, total: r.total });
+    }
+    // quem usa as setas por conta própria: campos, listas de escolha e áreas com rolagem horizontal
+    const usaSetas = (t) => /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable
+      || !!t.closest('[role="tablist"], [role="radiogroup"], [role="slider"], [role="listbox"], [role="menu"]')
+      || (t !== corpo && t.scrollWidth > t.clientWidth && /auto|scroll/.test(getComputedStyle(t).overflowX));
+
     // uma pintura: cabeçalho e, na conversa, só o que entrou ou mudou. Quem está no fim acompanha; quem subiu fica onde está
     function paint() {
       if (back.hidden || !agente) return;
       const vivo = store.getAgent(agente.id) === agente;
       const saiu = !vivo || agente.state === 'TERMINATING';
       paintHead(vivo, saiu);
+      paintNav();
       const dados = Core.screenOf(agente, { encerrado: saiu });
       const atEnd = noFim();
       const topo = corpo.getBoundingClientRect().top;
@@ -17525,23 +17880,19 @@ const Tela = (() => {
     function mostrar(a) {
       agente = a;
       limpar();
-      meta.textContent = ''; meta.hidden = !a; foot.hidden = !a; limite.hidden = true; pend.hidden = true; fim.hidden = true; irFim.hidden = true;
-      vazio.textContent = a ? tr('Sem registro') : tr('Ninguém está sentado nesta mesa.');
-      vazio.hidden = !!a;
+      meta.textContent = ''; limite.hidden = true; pend.hidden = true; fim.hidden = true; irFim.hidden = true;
+      vazio.hidden = true;
       base.abrir();
     }
-    function open(agentId) {
+    function open(agentId, ordem) {
       const a = store.getAgent(agentId);
       if (!a) return;
+      seq = ordem ? ordem.slice() : Core.computadoresOrdem(store.getState().agents);
+      anuncio.textContent = '';
       mostrar(a);
       paint();
       corpo.scrollTop = corpo.scrollHeight;
       paintIrFim();
-      fechar.focus({ preventScroll: true });
-    }
-    function openVazia() {
-      mostrar(null);
-      title.textContent = tr('Mesa livre');
       fechar.focus({ preventScroll: true });
     }
     function irAoAgente() {
@@ -17551,6 +17902,16 @@ const Tela = (() => {
       abrirAgente(a);
     }
 
+    antes.addEventListener('click', () => trocar('anterior'));
+    depois.addEventListener('click', () => trocar('proximo'));
+    document.addEventListener('keydown', (e) => {
+      const lado = e.key === 'ArrowLeft' ? 'anterior' : e.key === 'ArrowRight' ? 'proximo' : null;
+      if (back.hidden || !lado || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
+      const t = e.target;
+      if (!(t === document.body || (dlg.contains(t) && !usaSetas(t)))) return; // outro diálogo por cima: as setas são dele
+      e.preventDefault();
+      trocar(lado);
+    });
     painel.addEventListener('click', irAoAgente);
     pendBtn.addEventListener('click', irAoAgente);
     irFim.addEventListener('click', () => { corpo.scrollTop = corpo.scrollHeight; paintIrFim(); corpo.focus({ preventScroll: true }); });
@@ -17561,11 +17922,104 @@ const Tela = (() => {
     for (const ev of ['agent:feed', 'agent:feed-update', 'agent:feed-data', 'agent:removed']) on(ev, ({ agentId }) => { if (meu(agentId)) schedule(paint); });
     on('agent:updated', ({ agent }) => { if (agent && meu(agent.id)) schedule(paint); });
     on('models:changed', () => { if (agente) schedule(paint); });
+    // entrada, saída ou fim de outro agente muda a posição e os botões
+    for (const ev of ['agent:added', 'agent:updated', 'agent:removed']) on(ev, () => { if (agente) schedule(paintNav); });
 
-    return { open, openVazia, close, isOpen: base.isOpen };
+    return { open, close, isOpen: base.isOpen };
   }
 
   return { create, casca };
+})();
+
+
+// ===== 39-computadores.js =====
+// 39-computadores.js — V1-165 (#483): a lista "Computadores" (botão da barra e atalho C): o painel da equipe e todos os agentes, para abrir a tela de cada um.
+// A moldura é a de 38-tela.js (Tela.casca). A ordem é a da abertura (Core.computadoresOrdem) para nada se mexer sob o dedo: ao vivo só o estado e o
+// texto mudam, quem chega entra no fim e quem sai some. Nomes e atividade entram só por textContent; nada vai para disco nem para o navegador.
+const Computadores = (() => {
+  const tr = Idioma.tr;
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const setText = (n, t) => { if (n.textContent !== t) n.textContent = t; };
+
+  function create({ store, root, on, schedule, botao, papel, estado, atividade, abrirTela, abrirPainelGP }) {
+    let relogio = 0, ordem = [];
+    const nos = new Map(); // id -> linha
+    const base = Tela.casca({ root, tituloId: 'ui-comp-title', xLabel: tr('Fechar a lista'), aoFechar: () => { clearInterval(relogio); relogio = 0; ordem = []; nos.clear(); ul.textContent = ''; } });
+    const { back, dlg, moldura, title, meta, fechar, close } = base;
+    dlg.classList.add('ui-comp');
+    title.textContent = tr('Computadores');
+    const corpo = el('div', 'ui-comp-body');
+    const gp = el('button', 'ui-comp-row ui-comp-gp', tr('Gerente de Projeto: painel da equipe')); gp.type = 'button';
+    const vazio = el('p', 'ui-comp-vazio', tr('Nenhum agente no escritório agora.')); vazio.hidden = true;
+    const ul = el('ul', 'ui-comp-list'); ul.setAttribute('aria-label', tr('Computadores'));
+    corpo.append(gp, vazio, ul);
+    moldura.append(corpo);
+
+    // o foco volta ao botão da barra, nunca a um botão desta lista já escondida
+    function escolher(abrir) { close(); botao.focus({ preventScroll: true }); abrir(); }
+    gp.addEventListener('click', () => escolher(abrirPainelGP));
+
+    function linha(id) {
+      const li = el('li'), b = el('button', 'ui-comp-row'); b.type = 'button'; b.dataset.id = id;
+      const topo = el('span', 'ui-comp-topo'), nome = el('strong', 'ui-comp-nome');
+      const funcao = el('span', 'ui-comp-papel'), cor = el('i'), funcaoTxt = el('span');
+      funcao.append(cor, funcaoTxt);
+      topo.append(nome, funcao);
+      const sub = el('span', 'ui-comp-sub'), st = el('span', 'ui-comp-estado'), stCor = el('i'), stTxt = el('span'), agora = el('span', 'ui-comp-agora');
+      st.append(stCor, stTxt);
+      sub.append(st, agora);
+      b.append(topo, sub);
+      li.appendChild(b);
+      b.addEventListener('click', () => { const seq = ordem.slice(); escolher(() => abrirTela(id, seq)); });
+      return { li, b, nome, cor, funcaoTxt, stCor, stTxt, agora };
+    }
+    function paint() {
+      if (back.hidden) return;
+      const agentes = store.getState().agents.filter((a) => a.state !== 'TERMINATING');
+      const porId = new Map(agentes.map((a) => [a.id, a]));
+      // linha com o foco que vai sumir: o foco vai para a vizinha que fica
+      const ativo = document.activeElement;
+      const foco = ul.contains(ativo) ? ordem.indexOf(ativo.dataset.id) : -1;
+      let vizinha = null;
+      if (foco >= 0 && !porId.has(ordem[foco])) vizinha = ordem.slice(foco + 1).find((id) => porId.has(id)) || ordem.slice(0, foco).reverse().find((id) => porId.has(id)) || '';
+      for (const [id, n] of nos) if (!porId.has(id)) { n.li.remove(); nos.delete(id); }
+      ordem = ordem.filter((id) => porId.has(id));
+      const tem = new Set(ordem);
+      for (const a of agentes) if (!tem.has(a.id)) ordem.push(a.id);
+      for (const id of ordem) {
+        const a = porId.get(id);
+        let n = nos.get(id);
+        if (!n) { n = linha(id); nos.set(id, n); ul.appendChild(n.li); } // só acrescenta: ninguém muda de lugar
+        const r = papel(a), e = estado(a);
+        setText(n.nome, a.name);
+        n.cor.style.background = r.color;
+        setText(n.funcaoTxt, r.label);
+        n.stCor.style.background = e.color;
+        setText(n.stTxt, e.label);
+        setText(n.agora, atividade(a));
+      }
+      vazio.hidden = ordem.length > 0;
+      ul.hidden = !ordem.length;
+      setText(meta, tr('Agentes: {n}', { n: ordem.length }));
+      if (vizinha !== null) (vizinha ? nos.get(vizinha).b : gp).focus({ preventScroll: false });
+    }
+
+    function open() {
+      if (!back.hidden) return;
+      botao.focus({ preventScroll: true }); // é para onde o foco volta ao fechar
+      base.abrir();
+      ordem = Core.computadoresOrdem(store.getState().agents);
+      paint();
+      corpo.scrollTop = 0;
+      relogio = setInterval(paint, 1000); // "há quanto tempo" anda sozinho, só com a lista aberta
+      gp.focus({ preventScroll: true });
+    }
+    for (const ev of ['agent:added', 'agent:updated', 'agent:removed', 'roles:changed']) on(ev, () => { if (!back.hidden) schedule(paint); });
+
+    return { open, close, isOpen: base.isOpen };
+  }
+
+  return { create };
 })();
 
 
@@ -17947,7 +18401,8 @@ const UI = (() => {
     container.appendChild(root);
 
     // ============================================================ toasts
-    const toastBox = attr(h('div', 'ui-toasts'), { role: 'status', 'aria-live': 'polite' });
+    // aria-atomic="false": um aviso novo não faz o leitor de tela reler os fixos que continuam na pilha (V1-158)
+    const toastBox = attr(h('div', 'ui-toasts'), { role: 'status', 'aria-live': 'polite', 'aria-atomic': 'false' });
     root.appendChild(toastBox);
     let toastSeq = 0;
     // K7: faixa de sugestões do servidor ("Mover #N para In Progress?" / "Vincular esta sessão ao card #N?"), sempre visível enquanto houver
@@ -18021,7 +18476,18 @@ const UI = (() => {
         }
       } catch (e) { console.warn('[UI] toast target', e); }
     }
-    function toast(text, level, target, action) {
+    // V1-158 (#471): os × dos avisos fixos que estão por cima e podem receber o foco (entram no ciclo do Tab dos diálogos)
+    const xDosFixos = () => (getComputedStyle(toastBox).zIndex === '0' ? [] : [...toastBox.querySelectorAll('.ui-toast-x:not(:disabled)')]);
+    // fechar pelo × não deixa o foco no corpo: próximo aviso fixo (só pelo teclado), a origem fora dos avisos ou o diálogo do topo
+    function devolverDoAviso(t, mouse) {
+      const outro = !mouse && xDosFixos().find((x) => !t.contains(x));
+      if (outro) { outro.focus({ preventScroll: true }); return; }
+      const topo = modalDoTopo();
+      let p = focoUtil && focoUtil !== document.body && focoUtil.isConnected && focoUtil.getClientRects().length && !focoUtil.matches(':disabled') && (!topo || topo.contains(focoUtil)) ? focoUtil : null;
+      if (!p) p = [...(topo || root).querySelectorAll(FOCAVEIS)].find((x) => !toastBox.contains(x) && focavel(x));
+      if (p) p.focus({ preventScroll: true });
+    }
+    function toast(text, level, target, action, fixo) {
       level = level || 'info';
       const icon = { info: 'ℹ', warn: '⚠', error: '⛔', success: '✔' }[level] || 'ℹ';
       const t = h('div', 'ui-toast ui-toast-' + level);
@@ -18037,24 +18503,39 @@ const UI = (() => {
         ab.addEventListener('keydown', (e) => e.stopPropagation());
         t.appendChild(ab);
       }
-      const go = target && target.kind;
+      let fechar = null;
+      if (fixo) { // V1-158: sem temporizador e sem fechar no clique do corpo; só o × fecha
+        t.classList.add('ui-toast-fixo');
+        fechar = attr(h('button', 'ui-toast-x', '×'), { type: 'button', 'aria-label': tr('Fechar aviso'), title: tr('Fechar aviso') });
+        fechar.addEventListener('keydown', (e) => e.stopPropagation());
+        t.appendChild(fechar);
+      }
+      const go = !fixo && target && target.kind;
       if (go) {
         t.classList.add('ui-toast-link'); t.tabIndex = 0; t.setAttribute('role', 'button');
         t.setAttribute('aria-label', tr('{texto} — abrir', { texto: text }));
         t.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); rm(); goTo(target); } });
       }
-      t.addEventListener('click', () => { rm(); if (go) goTo(target); });
-      t.style.setProperty('--ui-toast-ordem', String(-(++toastSeq) - (level === 'error' || act ? 1e6 : 0))); // V1-U2 (#164): só vale até 900 px (styles.css)
+      if (fechar) fechar.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (t.contains(document.activeElement)) devolverDoAviso(t, e.detail > 0);
+        fechar.disabled = true; rm();
+      });
+      else t.addEventListener('click', () => { rm(); if (go) goTo(target); });
+      t.style.setProperty('--ui-toast-ordem', String(-(++toastSeq) - (level === 'error' || act || fixo ? 1e6 : 0))); // V1-U2 (#164): só vale até 900 px (styles.css)
       toastBox.appendChild(t);
       requestAnimationFrame(() => t.classList.add('is-in'));
-      while (toastBox.children.length > 5) toastBox.removeChild(toastBox.firstChild);
+      // V1-158: no máximo 3 fixos (sai o mais antigo); no corte dos 5, só os avisos comuns saem
+      const fixos = toastBox.querySelectorAll(':scope > .ui-toast-fixo');
+      for (let i = 0; i < fixos.length - 3; i++) fixos[i].remove();
+      while (toastBox.children.length > 5) toastBox.querySelector(':scope > :not(.ui-toast-fixo)').remove();
       let gone = false;
       const rm = () => {
         if (gone) return; gone = true;
         t.classList.remove('is-in');
         setTimeout(() => t.remove(), 250);
       };
-      setTimeout(rm, act ? 9000 : level === 'error' ? 7000 : 4500);
+      if (!fixo) setTimeout(rm, act ? 9000 : level === 'error' ? 7000 : 4500);
     }
 
     // ============================================================ topbar
@@ -18230,6 +18711,12 @@ const UI = (() => {
     top.appendChild(acoesBox);
     acoesBox.appendChild(kbOpenBtn);
 
+    // V1-165 (#483): "Computadores" abre a lista de agentes (39-computadores.js); dela se abre a tela de cada um
+    const compBtn = btn('ui-pill ui-btn-pill ui-compbtn', null, tr('Abrir a lista de computadores (atalho C)'), () => computadores.open());
+    add(compBtn, h('span', 'ui-ico', '🖥️'), h('span', 'ui-cam-label', tr('Computadores')));
+    compBtn.setAttribute('aria-haspopup', 'dialog');
+    acoesBox.appendChild(compBtn);
+
     // L1 (#124): "Nova sessão" (só no modo ao vivo; no Demo o CSS esconde o botão). Abre o diálogo do lançador.
     const newSessBtn = btn('ui-pill ui-btn-pill ui-newsess', null, tr('Abrir uma nova sessão do Claude num terminal'), () => openLaunch());
     add(newSessBtn, h('span', 'ui-ico', '➕'), h('span', 'ui-cam-label', tr('Nova sessão')));
@@ -18300,6 +18787,21 @@ const UI = (() => {
       cleanups.push(() => roFim.disconnect());
     }
     syncFim();
+    // V1-165 (#483): o nome "Computadores" aparece sempre que couber (até 1100 px o CSS já deixa só o ícone). Some quando criaria linha, empurraria
+    // as ações para baixo ou estouraria a barra. Mede os dois estados na mesma tarefa, então o resultado não depende do anterior (sem oscilar).
+    const syncComp = () => {
+      compBtn.classList.add('is-curto');
+      const altura = top.offsetHeight, linha = acoesBox.offsetTop;
+      compBtn.classList.remove('is-curto');
+      if (top.offsetHeight > altura || acoesBox.offsetTop > linha || acoesBox.offsetLeft + acoesBox.offsetWidth > top.clientWidth) compBtn.classList.add('is-curto');
+    };
+    if (typeof ResizeObserver !== 'undefined') {
+      let compRaf = 0;
+      const roComp = new ResizeObserver(() => { cancelAnimationFrame(compRaf); compRaf = requestAnimationFrame(syncComp); }); // no quadro seguinte, como acima
+      for (const el of [top, ...top.children]) roComp.observe(el); // os filhos também: com o nome escondido a barra não muda de altura quando sobra espaço
+      cleanups.push(() => { cancelAnimationFrame(compRaf); roComp.disconnect(); });
+    }
+    syncComp();
 
     // ============================================================ simbar
     const simbar = h('div', 'ui-simbar ui-panel');
@@ -18374,6 +18876,15 @@ const UI = (() => {
       }));
 
     // ============================================================ drawer
+    // V1-168 (#486): camiseta do botão "Aparência", com o mesmo traço e tamanho do lápis (36-renomear.js)
+    function camiseta() {
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+      for (const [k, v] of [['viewBox', '0 0 16 16'], ['width', '14'], ['height', '14'], ['aria-hidden', 'true'], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '1.6'], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round']]) svg.setAttribute(k, v);
+      path.setAttribute('d', 'M5.5 2.5L1.8 4.7l1.6 3 1.6-.6v6.4h6V7.1l1.6.6 1.6-3-3.7-2.2a2.5 2.2 0 0 1-5 0z');
+      svg.appendChild(path);
+      return svg;
+    }
     const dr = { id: null, entries: new WeakSet(), linksKey: null, filesKey: null, qKey: null, modelKey: null, promptKey: null, promptOpen: new Set() };
     const drawer = attr(h('aside', 'ui-drawer ui-panel'), { 'aria-label': tr('Detalhes do agente'), 'aria-hidden': 'true' });
     root.appendChild(drawer);
@@ -18409,7 +18920,13 @@ const UI = (() => {
       else { toast(tr('Fixar o papel só funciona no modo ao vivo.'), 'warn'); dr.pinSel.disabled = false; dr.pinSel.value = ''; }
     });
     const rename = Renomear.create({ store, live, title: dr.name }); // V1-106 (#349): 36-renomear.js
-    add(drTitle, add(h('div', 'ui-dr-nameline'), dr.name, dr.leaderTag, dr.openTag, dr.staleTag, rename.button), rename.box, add(h('div', 'ui-dr-roleline'), dr.role), dr.profile, dr.estTag, dr.pinRow, dr.modelWarn);
+    // V1-112 (#355): editor de aparência (só ao vivo). V1-168 (#486): camiseta no cabeçalho, à direita do lápis; com o botão
+    // desabilitado (servidor antigo etc.) o motivo fica à vista em apNote, e o nome e a dica seguem "Aparência"
+    dr.apBtn = btn('ui-iconbtn ui-iconbtn-sm ui-dr-ap', null, tr('Aparência'), () => { if (dr.id) openAppearance(dr.id); }); dr.apBtn.id = 'ui-dr-ap'; dr.apBtn.hidden = true;
+    dr.apBtn.appendChild(camiseta());
+    dr.apNote = h('div', 'ui-ap-note'); dr.apNote.id = 'ui-dr-ap-note'; dr.apNote.hidden = true;
+    // nome e selos quebram entre si; o lápis e a camiseta ficam sempre na linha do nome
+    add(drTitle, add(h('div', 'ui-dr-nameline'), add(h('div', 'ui-dr-namegroup'), dr.name, dr.leaderTag, dr.openTag, dr.staleTag), rename.button, dr.apBtn), rename.box, add(h('div', 'ui-dr-roleline'), dr.role), dr.profile, dr.apNote, dr.estTag, dr.pinRow, dr.modelWarn);
     const drClose = btn('ui-iconbtn', '×', tr('Fechar painel do agente'), () => closeDrawer(true));
     add(drHead, dr.avatar, drTitle, drClose);
 
@@ -18901,10 +19418,7 @@ const UI = (() => {
       } else dr.cfFill = null;
       if (!was) document.addEventListener('pointerdown', cfOnDoc, true);
     }
-    // V1-112 (#355): editor de aparência (só ao vivo); com servidor antigo fica desabilitado, com a explicação à vista
-    dr.apBtn = btn('ui-btn', tr('Aparência'), null, () => { if (dr.id) openAppearance(dr.id); }); dr.apBtn.id = 'ui-dr-ap'; dr.apBtn.hidden = true;
-    dr.apNote = h('div', 'ui-ap-note'); dr.apNote.id = 'ui-dr-ap-note'; dr.apNote.hidden = true;
-    add(drAct, instrForm, dr.instrDica, dr.instrWarn, dr.instrSt, add(h('div', 'ui-actions'), dr.roleBtn, dr.poBtn, dr.apBtn, dr.pauseBtn, compactBtn, followBtn, dr.cfBtn, dr.killBtn), dr.apNote, dr.confirm, dr.endBlock, dr.cfBlock);
+    add(drAct, instrForm, dr.instrDica, dr.instrWarn, dr.instrSt, add(h('div', 'ui-actions'), dr.roleBtn, dr.poBtn, dr.pauseBtn, compactBtn, followBtn, dr.cfBtn, dr.killBtn), dr.confirm, dr.endBlock, dr.cfBlock);
     function setConfirm(v) { dr.confirm.hidden = !v; dr.killBtn.hidden = v; if (v) dr.confirm.querySelector('button').focus(); else if (dr.id) dr.killBtn.focus(); }
 
     // dúvida do sub ao líder (WAITING_LEAD, contrato F.3)
@@ -19411,7 +19925,7 @@ const UI = (() => {
       const why = !(S().appearance && S().appearance.supported) ? tr('O servidor do escritório é antigo e não guarda aparência. Atualize o plugin e reinicie o servidor.')
         : a.opening ? tr('A sessão ainda está abrindo.') : a.state === 'TERMINATING' ? tr('O agente está saindo.') : '';
       dr.apBtn.hidden = !a.live;
-      dr.apBtn.disabled = !!why; dr.apBtn.title = why;
+      dr.apBtn.disabled = !!why;
       dr.apNote.hidden = !a.live || !why; setText(dr.apNote, why);
       if (why) dr.apBtn.setAttribute('aria-describedby', dr.apNote.id); else dr.apBtn.removeAttribute('aria-describedby');
     }
@@ -19887,10 +20401,16 @@ const UI = (() => {
       const area = aviso && aviso.getClientRects().length && (aviso.contains(cur) || cur === document.body) ? aviso : box;
       const f = [...area.querySelectorAll(FOCAVEIS)].filter(focavel);
       if (!f.length) { e.preventDefault(); box.setAttribute('tabindex', '-1'); box.focus(); return; }
+      // V1-158 (#471): os × dos avisos fixos entram no ciclo, depois do último controle do diálogo (menos no aviso de texto não salvo)
+      const xs = area === box ? xDosFixos() : [];
+      const ix = xs.indexOf(cur);
+      if (ix >= 0) { e.preventDefault(); (xs[ix + (e.shiftKey ? -1 : 1)] || f[e.shiftKey ? f.length - 1 : 0]).focus(); return; }
       // o foco pode estar na caixa, fora dela ou num elemento fora da lista (ex.: área rolável): vale a posição no DOM
       const solto = cur === area || !area.contains(cur);
       const adiante = (x) => !!(cur.compareDocumentPosition(x) & (e.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING));
-      if (solto || !f.some(adiante)) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+      const ponta = !solto && !f.some(adiante);
+      if (ponta && xs.length) { e.preventDefault(); xs[e.shiftKey ? xs.length - 1 : 0].focus(); return; }
+      if (solto || ponta) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
     }
     // modal do topo = o último pintado: z-index da camada (filha de root) e, no empate, a ordem no DOM
     function modalDoTopo(vale) {
@@ -19948,7 +20468,7 @@ const UI = (() => {
     }
     // o foco volta para a origem; se ela sumiu, para o diálogo que ficou no topo
     function focarOrigem(p) {
-      if (!p || p === document.body || !p.isConnected || !p.getClientRects().length) {
+      if (!p || p === document.body || !p.isConnected || !p.getClientRects().length || p.matches(':disabled')) {
         const topo = modalDoTopo();
         p = topo && [...topo.querySelectorAll(FOCAVEIS)].find(focavel);
       }
@@ -20572,12 +21092,14 @@ const UI = (() => {
     const kbCardById = (id) => kbPanel.querySelector('.ui-kcard[data-id="' + CSS.escape(id) + '"]');
     // origem de um diálogo; dentro de um card (ex.: "⋯"), a origem é o card
     const origemDoFoco = () => { const c = kbCard(document.activeElement); return { el: c || document.activeElement, id: c ? c.dataset.id : null }; };
-    function devolverFoco(o) {
+    // V1-157 (#470): `rolar` (ao fechar diálogo ou menu) traz para a tela o que recebeu o foco; o re-render não rola
+    // rola o card inteiro, para o contorno do "⋯" também aparecer
+    function devolverFoco(o, rolar) {
       if (!o) return;
       let el = o.el && document.contains(o.el) ? o.el : null;
       if (o.mais && kb.open) { const c = kbCardById(o.id); el = c && (c.querySelector('.ui-kcard-more') || c); } // V1-153: origem no "⋯"
       if (!el && o.id && kb.open) el = kbCardById(o.id) || kbSearch;
-      if (el && el.focus) { try { el.focus({ preventScroll: true }); } catch (e) { /* ignora */ } }
+      if (el && el.focus) { try { el.focus({ preventScroll: true }); if (rolar && kbPanel.contains(el)) (kbCard(el) || el).scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* ignora */ } }
     }
     // ---- V1-100 (#344): mover card pelo teclado. Quem não arrasta não tem botão, menu nem atalho
     const podeMover = (card) => !!card && !card.hidden && !card.readOnly && card.column !== 'other' && !(card.source === 'github' && (S().board || {}).readOnly);
@@ -20651,10 +21173,10 @@ const UI = (() => {
       mmBox.style.left = (x - p.left - kbPanel.clientLeft) + 'px';
       mmBox.style.top = (y - p.top - kbPanel.clientTop) + 'px';
     }
-    function abrirMenu(id) {
+    function abrirMenu(id, mais) { // mais: aberto com o foco no "⋯", que o recebe de volta (V1-157)
       const card = store.getCard(id), el = kbCardById(id);
       if (!el || !podeMover(card)) return;
-      mm.id = id; pintarMenu(card); mmBox.hidden = false;
+      mm.id = id; mm.mais = mais === true; pintarMenu(card); mmBox.hidden = false;
       el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       posicionarMenu();
       const todos = mmTodos(), i = todos.findIndex((x) => x.dataset.col === card.column);
@@ -20663,9 +21185,9 @@ const UI = (() => {
     }
     function fecharMenu(devolver) {
       if (mmBox.hidden) return false;
-      const id = mm.id;
+      const id = mm.id, mais = mm.mais;
       mmBox.hidden = true; mm.id = null; clear(mmBox);
-      if (devolver) devolverFoco({ id });
+      if (devolver) devolverFoco({ id, mais }, true);
       return true;
     }
     function escolherNoMenu(column) {
@@ -20679,10 +21201,10 @@ const UI = (() => {
       const a = document.activeElement, tinhaFoco = mmBox.contains(a) || a === document.body;
       const card = store.getCard(mm.id);
       if (!kbCardById(mm.id) || !podeMover(card)) {
-        const id = mm.id;
+        const id = mm.id, mais = mm.mais;
         fecharMenu(false);
         if (!tinhaFoco) return;
-        if (card && card.hidden) kbSearch.focus({ preventScroll: true }); else devolverFoco({ id });
+        if (card && card.hidden) kbSearch.focus({ preventScroll: true }); else devolverFoco({ id, mais });
         return;
       }
       if (mm.sig !== mmAssinatura(card)) {
@@ -20715,7 +21237,7 @@ const UI = (() => {
         if (el && !e.repeat) moverParaVizinha(el.dataset.id, e.key === 'ArrowLeft' ? -1 : 1);
       } else if ((e.key === 'm' || e.key === 'M') && !e.repeat && e.target.matches('.ui-kcard, .ui-kcard-more') && podeMover(store.getCard(kbCard(e.target).dataset.id))) {
         e.preventDefault(); e.stopPropagation();
-        abrirMenu(kbCard(e.target).dataset.id);
+        abrirMenu(kbCard(e.target).dataset.id, e.target.matches('.ui-kcard-more'));
       }
     }, true);
     kbPanel.addEventListener('scroll', () => posicionarMenu(), true);
@@ -20907,6 +21429,7 @@ const UI = (() => {
     add(gd.conf, gd.confTxt, add(h('div', 'ui-gd-conflict-btns'), gd.confReload, gd.confCopy));
     gd.eErr = attr(h('div', 'ui-gd-err'), { role: 'alert' }); gd.eErr.id = 'ui-gd-eerr'; gd.eErr.hidden = true;
     gd.gone = attr(h('div', 'ui-gd-note', tr('Este card saiu do quadro e não dá mais para salvar aqui. Copie o seu texto antes de fechar.')), { role: 'alert' }); gd.gone.id = 'ui-gd-gone'; gd.gone.hidden = true; // #451
+    gd.goneCopy = btn('ui-btn ui-btn-sm ui-gd-gone-copy', tr('Copiar'), null, () => edCopy()); gd.goneCopy.id = 'ui-gd-gone-copy'; gd.goneCopy.hidden = true; // V1-158: fora do role="alert"
     gd.save = btn('ui-btn ui-btn-primary ui-btn-sm', tr('Salvar'), null, () => edSave()); gd.save.id = 'ui-gd-save';
     gd.cancel = btn('ui-btn ui-btn-sm', tr('Cancelar'), null, () => { if (gd.ed && gd.ed.orfao && edDirty()) edWarn(); else edCancel(); }); gd.cancel.id = 'ui-gd-cancel';
     // aviso inline de alterações não salvas (Esc, clique fora, × e Fechar com a edição suja; fechar o Kanban e trocar de card); nunca usa window.confirm
@@ -20914,7 +21437,7 @@ const UI = (() => {
     gd.warnDiscard = btn('ui-btn ui-btn-sm', tr('Descartar alterações'), null, () => edDiscard()); gd.warnDiscard.id = 'ui-gd-dirty-discard';
     gd.warnKeep = btn('ui-btn ui-btn-sm ui-btn-primary', tr('Continuar editando'), null, () => edKeep()); gd.warnKeep.id = 'ui-gd-dirty-keep';
     add(gd.warn, h('div', 'ui-gd-conflict-txt', tr('Você tem alterações não salvas.')), add(h('div', 'ui-gd-conflict-btns'), gd.warnDiscard, gd.warnKeep));
-    add(gd.edBox, mkField(tr('Título'), gd.eTitle), add(h('div', 'ui-gd-tabs'), gd.tabW, gd.tabP), gd.eBody, gd.ePrev, gd.conf, gd.warn, gd.gone, gd.eErr, add(h('div', 'ui-gd-edit-btns'), gd.save, gd.cancel));
+    add(gd.edBox, mkField(tr('Título'), gd.eTitle), add(h('div', 'ui-gd-tabs'), gd.tabW, gd.tabP), gd.eBody, gd.ePrev, gd.conf, gd.warn, gd.gone, gd.goneCopy, gd.eErr, add(h('div', 'ui-gd-edit-btns'), gd.save, gd.cancel));
     gd.cmts = h('div', 'ui-gd-cmts'); gd.cmts.id = 'ui-gd-cmts';
     gd.hide = btn('ui-btn ui-btn-danger', tr('Ocultar'), null, () => {
       const id = gd.id, c = id && store.getCard(id);
@@ -20936,6 +21459,28 @@ const UI = (() => {
     gd.col.addEventListener('change', () => { const id = gd.id, v = gd.col.value; if (id && v) dispatch({ type: 'CARD_MOVE', id, column: v }); paintGhDetail(); });
     gd.papel.addEventListener('change', () => { const id = gd.id, v = gd.papel.value; if (id && v) dispatch({ type: 'BOARD_FIELD_REQUEST', id, field: 'role', value: v }); paintGhDetail(); });
     gd.assign.addEventListener('change', () => { const id = gd.id, v = gd.assign.value; if (id) dispatch({ type: 'BOARD_LINK', id, sessionId: v || null }); });
+    // V1-157 (#470): o controle com foco travou, sumiu ou foi escondido (gravação, erro, conflito, card fora do quadro): o foco vai
+    // ao × e volta quando der, se a pessoa não o moveu (gd.desvio). O observador roda antes de o navegador jogar o foco no corpo
+    const usavel = (x) => !!x && x.isConnected && !x.matches(':disabled') && x.getClientRects().length > 0;
+    const coberto = () => modalDoTopo() !== gdBox; // outro diálogo por cima: o foco é dele
+    gdBox.addEventListener('focusin', (e) => { gd.ultimo = e.target; gd.desvio = null; });
+    function segurarFoco() {
+      if (gdBack.hidden || coberto()) return;
+      const a = document.activeElement, d = gd.desvio;
+      if (d && a === gd.x) {
+        const v = d.volta();
+        if (usavel(v)) v.focus({ preventScroll: true });
+        return;
+      }
+      const el = a === document.body ? gd.ultimo : gdBox.contains(a) ? a : null;
+      if (!el || usavel(el)) return;
+      const i = checkBoxes().indexOf(el); // a checklist é repintada: volta pela posição
+      gd.x.focus({ preventScroll: true });
+      gd.desvio = { volta: i < 0 ? () => el : () => checkBoxes()[i] };
+    }
+    const guarda = new MutationObserver(segurarFoco);
+    guarda.observe(gdBox, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'hidden'] });
+    cleanups.push(() => guarda.disconnect());
     const fillSel = (sel, opts, sigKey) => { // recria as opções só quando mudam (não fecha o select aberto)
       const sig = JSON.stringify(opts);
       if (gd[sigKey] === sig) return;
@@ -21046,7 +21591,7 @@ const UI = (() => {
     }
     function showEdit() {
       const e = gd.ed;
-      gd.edBox.hidden = !e; gd.view.hidden = !!e; gd.gone.hidden = !(e && e.orfao);
+      gd.edBox.hidden = !e; gd.view.hidden = !!e; gd.gone.hidden = gd.goneCopy.hidden = !(e && e.orfao);
       if (!e) { gd.pendingClose = null; gd.conf.hidden = true; gd.warn.hidden = true; gd.eErr.hidden = true; gd.editBtn.disabled = !gdCanEdit(); return; }
       gd.editBtn.disabled = true;
       const prev = e.tab === 'prev';
@@ -21079,7 +21624,9 @@ const UI = (() => {
     // V1-153: saiu da edição com o diálogo aberto e o foco ficou no corpo ou num controle escondido/travado: volta para o diálogo
     function focarNoDetalhe() {
       const a = document.activeElement;
-      if (gdBack.hidden || (a && a !== document.body && !a.disabled && !a.closest('[hidden]'))) return;
+      if (gdBack.hidden || coberto()) return;
+      // foco num controle válido (mesmo fora do detalhe) fica; a exceção é o ×, para onde segurarFoco o desviou
+      if (!(gd.desvio && a === gd.x) && a && a !== document.body && !a.disabled && !a.closest('[hidden]')) return;
       const alvo = gd.editBtn.disabled ? gd.x : gd.editBtn;
       alvo.focus({ preventScroll: true }); alvo.scrollIntoView({ block: 'nearest' });
     }
@@ -21129,10 +21676,33 @@ const UI = (() => {
       if (e.tab === 'prev') setEdTab('prev'); else showEdit();
       gd.eBody.focus({ preventScroll: true });
     }
+    // V1-158 (#471): caminho alternativo da cópia, com o texto completo numa textarea temporária dentro do detalhe (o foco
+    // não sai do diálogo). Devolve se copiou e restaura o foco e a seleção de quem clicou. Com diálogo por cima, não mexe no foco
+    function copiarPorSelecao(text) {
+      if (coberto()) return false;
+      const foco = document.activeElement, sel = window.getSelection(), faixa = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+      const antes = { ultimo: gd.ultimo, desvio: gd.desvio, util: focoUtil };
+      const ta = h('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.setAttribute('aria-hidden', 'true'); ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      let ok = false;
+      try {
+        gdBox.appendChild(ta); ta.focus({ preventScroll: true }); ta.select();
+        ok = !!document.execCommand('copy');
+      } catch (er) { ok = false; }
+      ta.remove();
+      if (foco && foco !== document.body && foco.focus) foco.focus({ preventScroll: true });
+      if (faixa && !faixa.collapsed) { sel.removeAllRanges(); sel.addRange(faixa); }
+      gd.ultimo = antes.ultimo; gd.desvio = antes.desvio; focoUtil = antes.util;
+      return ok;
+    }
     function edCopy() {
       const text = gd.eTitle.value + '\n\n' + gd.eBody.value;
-      const fallback = () => { try { gd.eBody.hidden = false; gd.eBody.select(); document.execCommand('copy'); toast(tr('Texto copiado.'), 'success'); } catch (er) { toast(tr('Não consegui copiar; selecione o texto e copie à mão.'), 'warn'); } finally { showEdit(); } };
-      try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => toast(tr('Texto copiado.'), 'success'), fallback); else fallback(); } catch (er) { fallback(); }
+      const copiou = () => toast(tr('Texto copiado.'), 'success');
+      const fallback = () => {
+        if (copiarPorSelecao(text)) { copiou(); return; }
+        setEdTab('write'); // título e descrição à vista, para selecionar e copiar à mão
+        toast(tr('Não consegui copiar; selecione o texto e copie à mão.'), 'warn');
+      };
+      try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(copiou, fallback); else fallback(); } catch (er) { fallback(); }
     }
     // K13 (#142): leitura pedida antes de gravar (ou durante) traz dado velho e é descartada. Sem detalhe na tela a 1ª leitura segue valendo
     const staleReads = () => { if (gd.detail) gd.histSeq++; };
@@ -21248,7 +21818,7 @@ const UI = (() => {
       paintGhDetail();
       if (gd.id == null) return;
       gdBack.hidden = false;
-      gd.col.focus({ preventScroll: true });
+      (gd.col.disabled ? gd.x : gd.col).focus({ preventScroll: true }); // V1-157: somente leitura ou gravando: o ×
     }
     function closeGhDetail(force) {
       if (gdBack.hidden) { gd.id = null; return false; }
@@ -21258,10 +21828,12 @@ const UI = (() => {
         if (edDirty()) { edWarn(); return true; }
         if (force !== 'btn') { edCancel(); return true; }
       }
+      // V1-157: sem devolver o foco se há diálogo por cima, ou se o fechamento é sozinho e a pessoa está fora do detalhe
+      const a = document.activeElement, devolver = !coberto() && (force !== true || a === document.body || gdBox.contains(a));
       gd.ed = null; gd.detail = null; gd.descSig = ''; gd.checkBusy = false; gdMsg(''); showEdit();
       gdBack.hidden = true; gd.id = null; gd.histKey = null; gd.histRev = null; gd.histSync = null; gd.histSeq++; // K10: descarta resposta atrasada
-      const p = gd.prevFocus; gd.prevFocus = null;
-      devolverFoco(p);
+      const p = gd.prevFocus; gd.prevFocus = null; gd.ultimo = null; gd.desvio = null;
+      if (devolver) devolverFoco(p, true);
       return true;
     }
 
@@ -21295,7 +21867,7 @@ const UI = (() => {
       }
       cmWarn.hide(); cmBack.hidden = true; kb.editId = null;
       const p = cm.prevFocus; cm.prevFocus = null;
-      devolverFoco(p);
+      devolverFoco(p, true);
       return true;
     }
     cmBox.addEventListener('submit', (e) => {
@@ -21358,7 +21930,7 @@ const UI = (() => {
       }
       niWarn.hide(); niBack.hidden = true;
       const p = ni.prevFocus; ni.prevFocus = null;
-      devolverFoco(p);
+      devolverFoco(p, true);
       return true;
     }
     niBox.addEventListener('submit', (e) => {
@@ -21908,7 +22480,7 @@ const UI = (() => {
     });
     on('selection:changed', ({ agentId }) => { agentId ? openDrawer(agentId) : closeDrawer(false); });
     on('speed:changed', ({ speed }) => paintSpeed(speed));
-    on('toast', ({ text, level, target, action }) => { if (text) toast(text, level, target, action); });
+    on('toast', ({ text, level, target, action, fixo }) => { if (text) toast(text, level, target, action, fixo); });
     // clique no personagem (e "Abrir painel do agente" da tela do computador): seleciona e leva à pergunta ou permissão pendente
     function abrirAgente(a) {
       dispatch({ type: 'SELECT_AGENT', agentId: a.id });
@@ -21942,6 +22514,24 @@ const UI = (() => {
       },
       abrirCard: (id) => { const c = store.getCard(id); if (!c) { toast(tr('Esse card não existe mais.'), 'info'); return; } openKanban(); openCardModal({ card: c }); },
     });
+    // V1-165 (#483): a lista de computadores. A atividade usa as mesmas fontes do painel do agente (waitInfo, paradoInfo e a situação da sessão)
+    const computadores = Computadores.create({
+      store, root, on, schedule, botao: compBtn,
+      papel: agentRole,
+      estado: (a) => STATE_META[a.state] || { label: a.state, color: '#999' },
+      atividade: (a) => {
+        const wi = a.state !== 'WAITING_USER' ? store.waitInfo(a, Date.now()) : null;
+        if (wi) return '⏳ ' + wi.text;
+        const pi = store.paradoInfo(a, Date.now());
+        if (pi) return '⏸ ' + pi.text;
+        if (a.state === 'IDLE') return tr('Em espera · Área de descanso');
+        const lider = a.state === 'WAITING_LEAD' && a.leaderId && store.getAgent(a.leaderId);
+        if (lider) return tr('Aguardando líder · {nome}', { nome: lider.name });
+        return (STATE_META[a.state] || { session: '' }).session;
+      },
+      abrirTela: (id, ordem) => tela.open(id, ordem),
+      abrirPainelGP: () => painelGP.open(),
+    });
     // V1-125 (#376): o detalhe do quadro da cota (34-cota.js)
     const cota = Cota.create({ store, root, on, schedule });
     on('world:pick', (p) => {
@@ -21952,7 +22542,7 @@ const UI = (() => {
           const ocupante = p.agentId && store.getAgent(p.agentId);
           const stId = p.stationId || (ocupante && ocupante.stationId);
           const st = stId && S().stations.find((x) => x.id === stId);
-          if (st && st.kind === 'manager') painelGP.open(); else if (p.agentId) tela.open(p.agentId); else tela.openVazia();
+          if (st && st.kind === 'manager') painelGP.open(); else if (p.agentId) tela.open(p.agentId);
           break;
         }
         case 'agent': {
@@ -22050,7 +22640,12 @@ const UI = (() => {
     // Esc fecha o painel do topo; K abre o Kanban; E alterna edição; R gira
     listen(document, 'keydown', (e) => {
       const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
-      const overlay = kb.open || ca.open || gr.confirming() || ilhas.isOpen() || novoPerfil.isOpen() || assistente.isOpen() || !apBack.hidden || !cmBack.hidden || !niBack.hidden || !lcBack.hidden || !pcBack.hidden || !fcBack.hidden || !gdBack.hidden || !dcBack.hidden || !hitlCard.hidden || tela.isOpen() || painelGP.isOpen() || cota.isOpen() || !!porCimaAberto();
+      const overlay = kb.open || ca.open || gr.confirming() || ilhas.isOpen() || novoPerfil.isOpen() || assistente.isOpen() || !apBack.hidden || !cmBack.hidden || !niBack.hidden || !lcBack.hidden || !pcBack.hidden || !fcBack.hidden || !gdBack.hidden || !dcBack.hidden || !hitlCard.hidden || tela.isOpen() || painelGP.isOpen() || cota.isOpen() || computadores.isOpen() || !!porCimaAberto();
+      // V1-165 (#483): C abre e fecha a lista (sem roubar Ctrl+C)
+      if (plain && !isTyping(e.target) && (e.key === 'c' || e.key === 'C')) {
+        if (computadores.isOpen() && !porCimaAberto()) { e.preventDefault(); computadores.close(); return; }
+        if (!overlay && !e.repeat) { e.preventDefault(); computadores.open(); return; }
+      }
       if (plain && !isTyping(e.target) && !overlay && (e.key === 'e' || e.key === 'E')) { e.preventDefault(); setEdit(!ed.on); return; }
       if (ed.on && plain && !isTyping(e.target) && !overlay && (e.key === 'r' || e.key === 'R')) { e.preventDefault(); rotate(e.shiftKey ? -15 : 15); return; }
       if (e.key === 'Escape') {
@@ -22061,7 +22656,7 @@ const UI = (() => {
         // V1-146 (#442): a conversa ou o painel que subiram fecham antes do que está por baixo
         if (topo === hitlCard && subiu(hitlCard)) { closeHitl(); e.preventDefault(); return; }
         if (topo === drawer) { if (!dr.confirm.hidden) setConfirm(false); else closeDrawer(true); e.preventDefault(); return; }
-        if ((topo === pcBox && closeProposal()) || closeForce() || ilhas.close() || gr.closeConfirm() || closeSpawn() || closeAppearance('esc') || closeLaunch() || assistente.close('esc') || novoPerfil.close('esc') || closeCast() || closeNewIssue('esc') || closeGhDetail() || closeCardModal('esc') || tela.close() || painelGP.close() || cota.close() || fecharMenu(true) || clearKbSearch() || closeKanban() || closeDecisions() || closeHitl()) { e.preventDefault(); return; }
+        if ((topo === pcBox && closeProposal()) || closeForce() || ilhas.close() || gr.closeConfirm() || closeSpawn() || closeAppearance('esc') || closeLaunch() || assistente.close('esc') || novoPerfil.close('esc') || closeCast() || closeNewIssue('esc') || closeGhDetail() || closeCardModal('esc') || computadores.close() || tela.close() || painelGP.close() || cota.close() || fecharMenu(true) || clearKbSearch() || closeKanban() || closeDecisions() || closeHitl()) { e.preventDefault(); return; }
         if (ed.on) {
           e.preventDefault();
           if (ed.confirm) { ed.confirm = false; paintEdit(); return; }
@@ -22070,7 +22665,9 @@ const UI = (() => {
           return;
         }
         if (dr.id) { if (!dr.confirm.hidden) setConfirm(false); else closeDrawer(true); e.preventDefault(); }
-      } else if ((e.key === 'k' || e.key === 'K') && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target) && !tela.isOpen() && !painelGP.isOpen() && !cota.isOpen() && apBack.hidden && !novoPerfil.isOpen() && !assistente.isOpen() && !ilhas.isOpen() && !porCimaAberto()) {
+      } else if ((e.key === 'k' || e.key === 'K') && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target) && !tela.isOpen() && !painelGP.isOpen() && !cota.isOpen() && !computadores.isOpen() && apBack.hidden && !novoPerfil.isOpen() && !assistente.isOpen() && !ilhas.isOpen() && !porCimaAberto()) {
+        // V1-157 (#470): com o detalhe aberto o K não fecha o quadro por baixo; com texto não salvo segue mostrando o aviso (#143)
+        if (!gdBack.hidden && !(gd.ed && edDirty())) return;
         kb.open ? closeKanban() : openKanban();
       }
     });
@@ -22493,7 +23090,7 @@ const Guia = (() => {
     { titulo: tr('Quem são os personagens'), alvo: null,
       texto: tr('Cada personagem é uma sessão do Claude Code. Os sub-agentes que ela chama aparecem como outros personagens.') },
     { titulo: tr('Painel do agente'), alvo: '.ui-drawer.is-open',
-      texto: tr('Clique num personagem para abrir o painel dele. No campo "Enviar instrução…" você manda um pedido para aquela sessão.') },
+      texto: tr('Clique num personagem para abrir o painel dele. No campo "Enviar instrução…" você manda um pedido para aquela sessão. O botão Computadores (atalho C) lista os agentes e abre a tela de cada um.') },
     { titulo: tr('Sala de vidro e Decisões'), alvo: '.ui-hitl',
       texto: tr('Quem precisa de uma resposta sua vai para a sala de vidro. O botão de decisões, no topo, reúne tudo o que está esperando.') },
     { titulo: tr('Quadro Kanban'), alvo: '.ui-kbbtn',

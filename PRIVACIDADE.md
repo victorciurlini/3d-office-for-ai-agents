@@ -6,7 +6,7 @@ O Escritório de Agentes roda na sua máquina. Este documento diz o que ele grav
 
 ## O que é gravado em disco
 
-A pasta é `~/.escritorio-agentes/` (ou a que a variável `ESCRITORIO_DIR` indicar). Nada daqui expira sozinho: **tudo fica até você apagar**. Fora do Windows, a pasta é criada com `0700` e o token e os arquivos de dados com `0600`.
+A pasta é `~/.escritorio-agentes/` (ou a que a variável `ESCRITORIO_DIR` indicar). Nada daqui expira sozinho: **tudo fica até você apagar**, com uma única exceção, o histórico de uso de tokens (`uso/`, abaixo), que guarda 12 meses. Fora do Windows, a pasta é criada com `0700` e o token e os arquivos de dados com `0600`.
 
 | Arquivo | Conteúdo |
 |---|---|
@@ -21,12 +21,37 @@ A pasta é `~/.escritorio-agentes/` (ou a que a variável `ESCRITORIO_DIR` indic
 | `session-roles.json` | As sessões marcadas como Product Owner: chave do projeto e ids das sessões, até 200. |
 | `cwds.json` | Até 5 pastas de trabalho por projeto (as mais recentes), usadas para achar o repositório do Kanban depois que o servidor reinicia. |
 | `projects.json` | O Project do GitHub vinculado a cada projeto (dono, tipo, número, repositório) ou a escolha de usar só o quadro local, e a preferência de mover cards sozinho. |
+| `uso/` | Só existe se você consentir: o histórico de uso de tokens (seção "Uso de tokens", abaixo). |
 | `boards/<chave>.json` | O cache do Kanban de cada projeto. Guarda o vínculo com o Project e os ids dos campos; as colunas e opções; os cards (título, coluna, status, papel, agente, LT, Dev, QA, responsáveis, tipo, número, endereço, repositório, estado, etiquetas e PRs ligados); os cards locais, com a descrição (até 2000 caracteres); a ligação entre sessão e card; os cards ocultos; os PRs já vistos como mesclados; a fila de escritas pendentes (mover, papel, agente); e o estado offline. |
 | `backups/` | Só existe se você roda `tools/sync-plugin.mjs` (sincronização de desenvolvimento): uma cópia da pasta anterior do plugin, em `backups/plugin-<data>/`. Usuários do plugin instalado não têm essa pasta. |
 
 O servidor não grava prompts, eventos, perguntas nem instruções em disco.
 
 Fora dessa pasta, o servidor grava só quando você confirma **Criar arquivo** no diálogo **Novo perfil** do Elenco: o perfil de agente (`<nome>.md`, com o texto que você escreveu) em `.claude/agents/` da pasta do projeto ou em `~/.claude/agents/`. Arquivo existente nunca é sobrescrito.
+
+## Uso de tokens (só com consentimento)
+
+O servidor pode ler os transcripts do Claude Code para somar o uso de tokens. **Ele só faz isso depois do seu consentimento**; antes, nenhum transcript é aberto nem listado. Consentir e apagar só valem pelo navegador, e ainda não há tela para isso (nem para ver os números): por enquanto existem só as rotas do servidor.
+
+**O que é lido:** os arquivos `projects/*/*.jsonl` e os dos sub-agentes (`subagents/agent-*.jsonl` e o `.meta.json` de cada um), de todos os projetos, na pasta do Claude (`~/.claude` ou `CLAUDE_CONFIG_DIR`). O arquivo passa pela memória, mas só os campos abaixo são extraídos. Links simbólicos e junções dentro de `projects/` não são seguidos.
+
+**O que é guardado:** só números e identificadores, agregados por dia, sessão, agente, projeto, branch, modelo e velocidade:
+
+- dia, primeiro e último instante de cada grupo;
+- ids de sessão e de agente, se é sub-agente, tipo do agente e agente pai;
+- nome da pasta do projeto (sem o caminho; a sua pasta pessoal vira `~`), um identificador dela e a branch;
+- modelo, velocidade e a marca de pedido com prompt acima de 100 mil tokens;
+- número de respostas e de tokens (entrada, saída, leitura de cache e escrita de cache);
+- o número do card e de onde veio (nome da branch ou descrição do sub-agente);
+- para a leitura incremental: identificadores embaralhados (com sal local) de respostas e arquivos, até onde cada arquivo foi lido e a data do consentimento.
+
+**Nunca** são guardados texto de conversa, a descrição do sub-agente (usada só para achar o número do card e descartada), comando, caminho de arquivo ou credencial.
+
+**Onde e por quanto tempo:** em `uso/`, na pasta de dados, só nesta máquina, por 12 meses; o que for mais antigo é apagado na leitura seguinte. O histórico continua mesmo depois que o Claude Code apaga os transcripts antigos.
+
+**Histórico danificado:** se o histórico ficar ilegível, o arquivo danificado e os identificadores dele ficam guardados em `uso/` (só o conjunto mais recente, por 30 dias; os dados nele podem ter até 13 meses) antes de recomeçar; apagar o remove junto.
+
+**Como apagar:** `POST /api/uso/apagar` (ainda sem botão na tela) ou, com o servidor parado, apagando a pasta `uso/`. Apagar retira o consentimento: nada volta sozinho.
 
 ## O que fica só na memória do servidor
 
