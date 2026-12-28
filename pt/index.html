@@ -28,7 +28,7 @@
 <link rel="icon" type="image/svg+xml" href="../icone.svg">
 <link rel="stylesheet" href="../estilo.css">
 <style>.quadro{background-image:url('../midia/demo-pt.jpg')}@media (max-width: 600px){.quadro{background-image:url('../midia/demo-pt-cel.jpg')}}</style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Escritório de Agentes","description":"Um escritório 3D no navegador que mostra, em tempo real, o que as suas sessões e sub-agentes do Claude Code estão fazendo. Veja a demo e instale o plugin.","url":"https://victorciurlini.github.io/3d-office-for-ai-agents/pt/","inLanguage":"pt-BR","applicationCategory":"DeveloperApplication","operatingSystem":"Windows","softwareVersion":"1.3.1","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://github.com/victorciurlini/3d-office-for-ai-agents/blob/main/LICENSE","image":"https://victorciurlini.github.io/3d-office-for-ai-agents/midia/compartilhar-pt.jpg"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Escritório de Agentes","description":"Um escritório 3D no navegador que mostra, em tempo real, o que as suas sessões e sub-agentes do Claude Code estão fazendo. Veja a demo e instale o plugin.","url":"https://victorciurlini.github.io/3d-office-for-ai-agents/pt/","inLanguage":"pt-BR","applicationCategory":"DeveloperApplication","operatingSystem":"Windows","softwareVersion":"1.4.0","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://github.com/victorciurlini/3d-office-for-ai-agents/blob/main/LICENSE","image":"https://victorciurlini.github.io/3d-office-for-ai-agents/midia/compartilhar-pt.jpg"}</script>
 </head>
 <body>
 <a class="pular" href="#conteudo">Ir para o conteúdo</a>
@@ -89,9 +89,10 @@
   </section>
 
   <div class="fichas">
+  <div class="coluna">
   <section class="ficha" aria-labelledby="t-completa">
     <h2 id="t-completa">Como instalar</h2>
-    <p><a href="#t-instalar">Os dois comandos estão no alto desta página.</a></p>
+    <p class="solto"><a href="#t-instalar">Os dois comandos estão no alto desta página.</a></p>
     <h3>Depois</h3>
     <ol><li>Abra uma sessão nova do Claude Code ou rode <code>/reload-plugins</code>.</li><li>Rode <code>/escritorio</code> ou clique em <strong>Abrir escritório</strong>, acima do campo de mensagem.</li><li>O escritório abre no navegador, no projeto daquela sessão.</li></ol>
     <h3>Requisitos</h3>
@@ -101,12 +102,23 @@
   <section class="ficha" aria-labelledby="t-privacidade">
     <h2 id="t-privacidade">Privacidade</h2>
     <p>O servidor local só aceita conexões de <code>127.0.0.1</code> e exige um token. Não há telemetria e nada é enviado a servidores do projeto; a internet só é usada pelo Kanban opcional do GitHub e pela checagem de versão nova.</p>
-    <p><a href="https://github.com/victorciurlini/3d-office-for-ai-agents/blob/main/PRIVACIDADE.md">Leia o que é gravado e o que sai da máquina</a></p>
+    <p class="solto"><a href="https://github.com/victorciurlini/3d-office-for-ai-agents/blob/main/PRIVACIDADE.md">Leia o que é gravado e o que sai da máquina</a></p>
+  </section>
+
+  </div>
+  <div class="coluna">
+  <section class="ficha" aria-labelledby="t-versoes">
+    <h2 id="t-versoes">Como receber versões novas</h2>
+    <p>São quatro caminhos para receber uma versão nova, ou ficar sabendo dela.</p>
+    <ol><li><strong>O aviso do escritório.</strong> Quando há uma versão mais nova, o escritório ao vivo mostra o botão <strong>Atualizar</strong> no alto.</li><li><strong>Atualização automática.</strong> Vem desligada. No Claude Code, rode <code>/plugin</code>, vá a <strong>Marketplaces</strong>, escolha <code>escritorio-agentes</code> e ative a atualização automática (auto-update).</li><li><strong>À mão.</strong> Num terminal:<pre tabindex="0" aria-label="Comandos de atualização"><code><span class="linha"><span class="palavra">claude</span> <span class="palavra">plugin</span> <span class="palavra">marketplace</span> <span class="palavra">update</span> <span class="palavra">escritorio-agentes</span>
+</span><span class="linha"><span class="palavra">claude</span> <span class="palavra">plugin</span> <span class="palavra">update</span> <span class="palavra">escritorio-agentes@escritorio-agentes</span>
+</span></code></pre><p>Depois, rode <code>/reload-plugins</code> ou abra uma sessão nova.</p></li><li><strong>Aviso de release.</strong> No <a href="https://github.com/victorciurlini/3d-office-for-ai-agents">repositório do GitHub</a>, escolha <strong>Watch &gt; Custom &gt; Releases</strong>.</li></ol>
+    <p>Depois de qualquer atualização, inclusive a automática, <a href="https://github.com/victorciurlini/3d-office-for-ai-agents/blob/main/README.pt-BR.md#encerrar-o-servidor">reinicie o servidor do escritório</a>. Sem reiniciar, o servidor antigo continua no ar.</p>
   </section>
 
   <section class="ficha" aria-labelledby="t-projeto">
     <h2 id="t-projeto">O projeto</h2>
-    <p>Versão <span class="num-versao">1.3.1</span></p>
+    <p>Versão <span class="num-versao">1.4.0</span></p>
     <ul class="links">
       <li><a href="https://github.com/victorciurlini/3d-office-for-ai-agents">Código no GitHub</a></li>
       <li><a href="https://github.com/victorciurlini/3d-office-for-ai-agents/blob/main/CHANGELOG.pt-BR.md">Mudanças por versão</a></li>
@@ -115,6 +127,7 @@
       <li><a href="../THREE-LICENSE.txt">Licença do Three.js</a></li>
     </ul>
   </section>
+  </div>
   </div>
 </main>
 <footer>

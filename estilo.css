@@ -74,12 +74,15 @@ h2 { font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.1rem); }
 .bloco img { border-radius: var(--raio); box-shadow: var(--sombra); background: var(--papel); }
 
 .fichas { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 64px; }
+.coluna { min-width: 0; }
 .ficha { margin-top: 64px; max-width: 70ch; min-width: 0; }
-.ficha p > a:only-child { display: inline-flex; align-items: center; min-height: 44px; }
+.ficha .solto > a { display: inline-flex; align-items: center; min-height: 44px; }
 .ficha h3 { margin-top: 24px; font-size: 1.1rem; }
 .ficha p, .ficha ul, .ficha ol { margin-top: 12px; }
 .ficha ul, .ficha ol { padding-left: 1.3em; }
 .ficha li + li { margin-top: 6px; }
+.ficha li pre { margin-top: 8px; }
+.ficha li p { margin-top: 8px; }
 .ficha .links { list-style: none; padding: 0; display: flex; flex-wrap: wrap; column-gap: 24px; }
 .ficha .links li { margin: 0; }
 .ficha .links a { display: inline-flex; align-items: center; min-height: 44px; }
@@ -94,7 +97,6 @@ footer p { max-width: 70ch; }
   h1 { font-size: clamp(2.8rem, 4.4vw, 4.5rem); }
   .vitrine { margin-top: 8px; }
   .fichas { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .fichas > .ficha:first-child { grid-row: span 2; }
   .bloco { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); column-gap: 40px; align-items: center; }
 }
 /* no celular a imagem inteira fica ilegível: mostra o trecho que importa (posição e escala por bloco, em textos.mjs) */
