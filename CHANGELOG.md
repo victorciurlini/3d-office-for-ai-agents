@@ -9,6 +9,36 @@ Each release is recorded in both languages: this file and `CHANGELOG.pt-BR.md`.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-28
+
+Costs in the open: a panel and a wall board with the estimated cost of each task, role and model, plus decisions that always reach the office, more ways to dress your agents, a complete Demo and the current Claude models.
+
+### Added
+- **Costs on the glass room wall (V1-174, #492):** a board on the back wall shows the last 7 days: a column per day, the estimated cost, the average cost per task and the average active time, the same numbers as the Costs panel. It says **estimate**, clicking it opens the panel, and it invites you to open it when there is no permission or no usage yet. In Demo mode the data is made up and marked **Simulation**. The quota board became smaller and moved to the right, and the "Architect's office" sign on the wall became a small metal nameplate on the desk.
+- **A session opened by the office starts in the requested role (V1-214, #561):** `ProporSessao`, `EnfileirarSessao` and the "New session" dialog take the role (PO or TL, default TL), and the proposal and queue cards show it in full ("PO (Product Owner)" or "TL (Tech Lead)") before your click. A PO is seated in the Product area from the start, without "Mark as PO". If the role can't be applied, or the session does not show up within 60 s, you get a warning.
+- **Current models (V1-200, #542):** Opus 5.6 and Sonnet 5.6 are now the default models and the ones offered when choosing a model; agents still on 5.5 keep their name and color, and newer models of a known family get the family color.
+- **Demo up to date (#536):** the Demo now shows the recent features with made-up data and marked as a simulation: the PO, the researcher and a stalled lead; permission requests and session proposals in the glass room; the automatic notice; "Compact with focus"; and the Kanban linked to a pretend GitHub Project, with history, LT, Dev and QA (you can switch to the local board). Nothing is executed and the Demo makes no network requests.
+- **Special look (V1-199, #539):** a new "Special look" field in the appearance editor, never drawn at random. While "Dgeison" is on, the other fields are locked (your choices are kept) and the agent is shown with that name; stored names and session titles are not changed. The outfit: neck-length black hair with white strands (about a quarter), a matching goatee, prescription glasses, a beige beret, a light high-collar jumpsuit with straps, buckles and a chain, and black sneakers with white soles; the lead vest and the architect blazer stay on top.
+- **Beard (V1-185, #505):** the Appearance editor has a new Beard field: none (default), mustache or full beard, in the hair color. It is never drawn at random. Characters with a beard are drawn without long eyelashes.
+- **Six new accessories (V1-182, #502):** square glasses, sunglasses, headset, beanie, bucket hat and bow. The first four are also drawn at random, so agents without a chosen appearance may change accessory once.
+- **Four new hairstyles (V1-181, #501):** ponytail, long straight, curly and afro. They are also drawn at random, so agents without a chosen appearance may change hair once.
+- **Three new hairstyles (V1-180, #500):** buzz cut, quiff and bob. They are also drawn at random, so agents without a chosen appearance may change hair once.
+- **Shirt color (V1-179, #499):** the Appearance editor now lets you pick the shirt color, or go back to the role color.
+- **Token usage collection (V1-170, #488):** with your consent, the server reads the Claude Code transcripts of every project and stores only numbers and identifiers (never conversation text) for 12 months, on this machine, with an option to delete them.
+- **Usage linked to task and role (V1-171, #489):** usage is now attributed to the card, branch or session and to the agent's role, with the elapsed and active time of each task. Project Manager and PO usage without a card shows as **Management**, and the rest without a card in a project with a board as **Unassigned**.
+- **Cost panel (V1-172, #490):** the **Costs** button (shortcut **U**) shows the estimated cost, the tokens, the average cost and active time per task and a task table that you can sort and filter by period, project, role, model, task and status. The first time it explains what is read and asks for your permission; the history can be deleted right there. The cost is an **estimate at the API list price**, not what you pay on a subscription; prices can be adjusted in a `precos.json` in the data folder. In Demo mode the data is made up.
+- **Cost panel charts (V1-173, #491):** between the indicators and the table, the cost panel now has charts of the cost per task, role and model, the cost over time (by day, week or month) and the active time per task. The totals match the indicators for the same filter, and clicking a bar or column filters the whole panel (clicking again undoes it). Everything also works with the keyboard and on a phone, with **Management** and **Unassigned** told apart by pattern and name.
+
+### Changed
+- **Cost chart on touch screens (V1-201, #543):** on a phone or tablet, the first tap on a column of the cost (or tokens) over time chart now only shows that day, week or month and its value. To filter, tap the same column again or use the **Filter this day** (week or month) button. Mouse and keyboard work as before.
+- **How to get new versions (V1-193, #525):** the public README and the website now explain the four ways: the notice in the office, automatic updates (off by default), the manual commands, and release notifications on GitHub.
+- **Quota as bars in the glass room (V1-192, #524):** the 5 h and weekly quota board now shows, by default, one bar per window with the limit marked at the end and a color that changes as usage gets close to it. In the dialog that opens when you click the board you can choose between **Bars** and **Rings** (the previous drawing); the choice is saved in the browser.
+
+### Fixed
+- **A box already answered in the office no longer looks pending (#548):** when the office answers first or time runs out, the app's "Decision" and "Question" boxes close; in all three kinds of question you get a notice with the question and the answer that counted, and a late answer changes nothing.
+- **Decisions always reach the office (#549):** if the server does not respond, the plugin retries for 75 s without holding the app dialog and, if it gives up, tells you the decision did not arrive. Automatic turns no longer replace a "Next step" card you have not answered. Pending questions now survive a server restart (kept in `pending-questions.json`, in your data folder), and publications, closings and failures go to `decisoes.log`, without any text.
+- **Kanban suggestions (V1-202, #544):** the "Move #N to …?" bar no longer covers the Kanban board, the card details or other screens; on the board it has its own place above the columns. The "Auto-move: on" button is readable again, including with the mouse over it.
+
 ## [1.3.1] - 2026-12-27
 
 Small improvements and bug fixes: a list to open any agent's computer, fully clickable desks, the Appearance button in the panel header and better looking hair.

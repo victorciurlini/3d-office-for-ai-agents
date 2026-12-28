@@ -122,6 +122,7 @@ export const CATALOGO = Object.freeze({
   'lancador.rotulo-prompt': 'prompt',
   'lancador.rotulo-caminho-claude': 'caminho do claude',
   'lancador.rotulo-modelo': 'modelo',
+  'lancador.papel-invalido': 'papel inválido: use po ou lt, ou deixe em branco (entra como LT)',
   'lancador.nome-obrigatorio': 'nome obrigatório',
   'lancador.nome-invalido': 'nome inválido: use até {max} letras, números, espaço, ponto, _ ou -, sem começar por hífen',
   'lancador.prompt-obrigatorio': 'prompt obrigatório',

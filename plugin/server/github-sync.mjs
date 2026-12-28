@@ -1925,5 +1925,31 @@ export function createGithubSync(opts) {
     return { key: ck, number: card && Number.isInteger(card.number) ? card.number : null }
   }
 
-  return { snapshot, touch, noteCwd, viewerChanged, refresh, whenIdle, route, stop, sessionEvent, pendingSuggestions, cardOfSession }
+  // #489: o que se sabe de cada projeto, para a consulta de tarefas do uso de tokens. Só leitura: não cria quadro,
+  // não grava, não agenda sincronização e não chama o GitHub.
+  function quadrosConhecidos() {
+    const cwds = readJson(cwdsFile)
+    let gravados = []
+    try { gravados = fs.readdirSync(boardsDir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)) } catch {}
+    const chaves = new Set([...Object.keys(isObj(cwds) ? cwds : {}), ...gravados, ...boards.keys()].filter(validKey))
+    return [...chaves].map((key) => {
+      let b = boards.get(key)
+      if (!b) {
+        const f = readJson(path.join(boardsDir, key + '.json'))
+        const ok = isObj(f) && f.v === 1
+        const binding = ok && isObj(f.binding) ? f.binding : null
+        b = { source: binding ? 'github' : 'local', binding, cards: ok && Array.isArray(f.cards) ? f.cards : [], sessionCard: ok && isObj(f.sessionCard) ? f.sessionCard : {} }
+      }
+      const github = bound(b)
+      const repo = github && b.binding.repo ? `${b.binding.owner}/${b.binding.repo}`.toLowerCase() : null
+      const meus = github ? b.cards.filter((c) => isObj(c) && Number.isInteger(c.number) && (!repo || !c.repo || c.repo.toLowerCase() === repo)) : []
+      const cards = new Map()
+      for (const c of meus) if (!cards.has(c.number) || c.type === 'ISSUE') cards.set(c.number, { numero: c.number, titulo: c.title ?? null, coluna: c.column ?? null })
+      const vinculos = {}
+      for (const [sid, ck] of github ? Object.entries(b.sessionCard) : []) { const c = meus.find((x) => x.key === ck); if (c) vinculos[sid] = c.number }
+      return { caminhos: cwdsDe(key), github, cards: [...cards.values()], vinculos }
+    })
+  }
+
+  return { snapshot, touch, noteCwd, viewerChanged, refresh, whenIdle, route, stop, sessionEvent, pendingSuggestions, cardOfSession, quadrosConhecidos }
 }

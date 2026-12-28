@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { OfficeProject, PainelAsk } from '../types'
-import { adicionarFerramentas, ferramentasFaltando, createCallRegistry, permWaitMs, endTurnFor, registerCall, settleCall, settleCallById, unwatchPermission, watchPermission, type PendingCall, type PermWaiter, PEDIR_NAME, PEDIR_TOOL, PROPOR_NAME, PROPOR_TOOL, parseProposta, desfechoDaProposta, respostaProposta, avisoSemLancador, type Desfecho, type EstadoProposta, ENFILEIRAR_NAME, ENFILEIRAR_TOOL, FILA_SECTION_ID, FILA_CLAIM_PRAZO_MS, FILA_ORIGENS, parseItensFila, secaoFila, marcadorFila, casarPedido, type ItemFila, toolsSpec, WRAP_UP_TOOL, decisaoQuestions, parseDecisao, parseWrapUp, perguntaNoFimDoTurno, respostaDecisao, FILE_TOOLS, PERGUNTAR_NAME, PERGUNTAR_TOOL, buildFile, parsePergunta, perguntaQuestions, raceAsk, respostaTexto, needsRedetect, parseCardArg, planProjectChange, projectFromGit, nativeAnswers, shouldResume, pollOffice, raceAnswer, raceDecision, rememberFile, shouldPublishPermission, isOnlyInApp, classifySessionRefusal, classifySessionResult, appSessionLink, startSessionInfo, START_SESSION_TOOL, permissionExpiresAt, summarize, takeFiles, COMMAND_PRAZO_MS, POLL_PRAZO_MS, COMPACT_PRAZO_MS, compactVia, compactVeto, isCompactIndisponivel, type CompactSeen, createHandoffTracker, isHandoffInstruction, errText, modelOutcome, parseCommandInstruction, raceDeadline, profileInfo, listCast, pastasDePlugins, classifyHealth, nodeCheck, problemMessage, resolvePort, serverUrl, rememberSub, resumeSubs, parseGpArg, parseNomeArg, type NomeArg, ehWsl, abridores, motivoSemAbridor, toastSemNavegadorAoVivo, toastSemNavegadorDemo, textoWslAbriu, textoLink, textoFalhaAoVivo, textoSemTicket, textoLinkIndisponivel, textoFalhaDemo, parsePapelMarcador, semGpKey, gerenteAtual, manualGerente, limparCota, gpPergunta, gpSim, gpNao, gpCabecalho, GP_PRAZO_MS, GP_SECTION_ID, classificarErroSonda, limparErroSonda, sondaNegada, linhasDe, contarLinhas, contarThinking, resumirAgentes, temComando, resumirFork, formatarSonda, createConversa, parseKeepaliveMin, parseKeepaliveMax, decidirKeepalive, haSubVivo, linhaDoAgente, decidirFimSub, fimSubPrecisaDaLista, HANDBACK_TOOL, handbackEntregue, idDaTarefaEmSegundoPlano, lembrarDonoDaTarefa, linhaEsperando, linhaTerminal, linhaOciosa, linhaFimOk, linhaParada, reservaPropria, decidirSub, contarSegundoPlano, contarPorStatus, eventoCache, keepalivePrompt, erroDoServidor, type LeitorConversa, type SondaResultado, type GpModo, type LiveSub, deveBaterSegundoPlano } from './bridge'
+import { adicionarFerramentas, ferramentasFaltando, createCallRegistry, permWaitMs, endTurnFor, registerCall, settleCall, settleCallById, unwatchPermission, watchPermission, type PendingCall, type PermWaiter, PEDIR_NAME, PEDIR_TOOL, PROPOR_NAME, PROPOR_TOOL, parseProposta, desfechoDaProposta, respostaProposta, avisoSemLancador, type Desfecho, type EstadoProposta, ENFILEIRAR_NAME, ENFILEIRAR_TOOL, FILA_SECTION_ID, FILA_CLAIM_PRAZO_MS, FILA_ORIGENS, parseItensFila, secaoFila, marcadorFila, casarPedido, type ItemFila, toolsSpec, WRAP_UP_TOOL, decisaoQuestions, parseDecisao, parseWrapUp, perguntaNoFimDoTurno, respostaDecisao, FILE_TOOLS, PERGUNTAR_NAME, PERGUNTAR_TOOL, buildFile, parsePergunta, perguntaQuestions, raceAsk, respostaTexto, needsRedetect, parseCardArg, planProjectChange, projectFromGit, nativeAnswers, shouldResume, pollOffice, raceAnswer, raceDecision, rememberFile, shouldPublishPermission, isOnlyInApp, classifySessionRefusal, classifySessionResult, appSessionLink, startSessionInfo, START_SESSION_TOOL, permissionExpiresAt, summarize, takeFiles, COMMAND_PRAZO_MS, POLL_PRAZO_MS, COMPACT_PRAZO_MS, compactVia, compactVeto, isCompactIndisponivel, type CompactSeen, createHandoffTracker, isHandoffInstruction, errText, modelOutcome, parseCommandInstruction, raceDeadline, profileInfo, listCast, pastasDePlugins, classifyHealth, nodeCheck, problemMessage, resolvePort, serverUrl, rememberSub, resumeSubs, parseGpArg, parseNomeArg, type NomeArg, ehWsl, abridores, motivoSemAbridor, toastSemNavegadorAoVivo, toastSemNavegadorDemo, textoWslAbriu, textoLink, textoFalhaAoVivo, textoSemTicket, textoLinkIndisponivel, textoFalhaDemo, parsePapelMarcador, semGpKey, gerenteAtual, manualGerente, limparCota, gpPergunta, gpSim, gpNao, gpCabecalho, GP_PRAZO_MS, GP_SECTION_ID, classificarErroSonda, limparErroSonda, sondaNegada, linhasDe, contarLinhas, contarThinking, resumirAgentes, temComando, resumirFork, formatarSonda, createConversa, parseKeepaliveMin, parseKeepaliveMax, decidirKeepalive, haSubVivo, linhaDoAgente, decidirFimSub, fimSubPrecisaDaLista, HANDBACK_TOOL, handbackEntregue, idDaTarefaEmSegundoPlano, lembrarDonoDaTarefa, linhaEsperando, linhaTerminal, linhaOciosa, linhaFimOk, linhaParada, reservaPropria, decidirSub, contarSegundoPlano, contarPorStatus, eventoCache, keepalivePrompt, erroDoServidor, type LeitorConversa, type SondaResultado, type GpModo, type LiveSub, deveBaterSegundoPlano, ehCaixaNossa, respostaDaCaixa, textoJaRespondida, textoRespostaTardia, temMarcaPo, LINHA_PAPEL_PO } from './bridge'
 import { effortDoHook, forgetInstruction, promptSource, rememberInstruction, type PendingInstructions } from './bridge'
 import type { CastDir, CastEntry } from './bridge'
 import type { Problem } from './bridge'
@@ -325,18 +325,55 @@ async function promoverGp($: EngineInterface, modo: GpModo): Promise<{ text: str
   }
 }
 
-// V1-47 (#224): aplica o marcador do brief. A sessão pode não existir ainda no servidor (404): tenta de novo. Nunca lança.
+// V1-47 (#224): aplica o marcador do brief. A sessão pode não existir ainda no servidor (404) ou o servidor estar subindo:
+// tenta por cerca de 75 s com `$.clock.after` (segundo plano, sem gastar o orçamento do hook). Nunca lança.
+// V1-214 (#561): se desistir, avisa (toast e linha no feed); nunca vira LT em silêncio.
+const ESPERAS_PAPEL_MS = [600, 600, 600, 600, 1000, 2000, 4000, 8000, 15000, 20000, 25000]
+let papelFalhaPendente = false // a linha do feed espera o servidor responder
 async function marcarPoPeloMarcador($: EngineInterface): Promise<void> {
   souPo = true
+  const geracao = geracaoSessao
+  for (let i = 0; ; i++) {
+    if (geracao !== geracaoSessao) return // a sessão acabou: nada a marcar
+    if (souGerente) { souPo = false; return } // virou GP enquanto isso: não rebaixa
+    try {
+      const p = await ensureProject($)
+      if (await ready($)) {
+        const r = await api($, 'POST', `/api/sessions/${encodeURIComponent(await sessionId($))}/role`, { project: p.key, role: 'po' })
+        if (r.ok) { souPo = true; $.ui.toast(tr('Esta sessão entrou como PO em {nome}', { nome: p.name })); return }
+        if (r.status === 400 || r.status === 403) break // servidor antigo ou recusa: repetir não adianta
+      } else if (problem && problem !== 'nao-subiu') break
+    } catch (err) {
+      logDebug($, `escritorio: papel: ${errText(err)}`)
+    }
+    const espera = ESPERAS_PAPEL_MS[i]
+    if (espera === undefined) break
+    await new Promise<void>(resolve => { $.clock.after(espera, () => resolve()) })
+    failUntil = 0 // a espera já espaça: a pausa de falha do ready() não pode consumir as tentativas
+  }
+  souPo = false
   try {
+    $.ui.toast(tr('Não consegui marcar esta sessão como PO: ela entrou como LT. Use "Marcar como PO" no painel do escritório ou /escritorio po.'))
+  } catch {
+    // sem toast: a linha no feed fica
+  }
+  papelFalhaPendente = true
+  await enviarPapelFalha($)
+}
+
+async function enviarPapelFalha($: EngineInterface): Promise<void> {
+  if (!papelFalhaPendente) return
+  try {
+    if (!(await ready($))) return
     const p = await ensureProject($)
     const sid = await sessionId($)
-    if (!(await ready($))) { souPo = false; return }
-    if (souGerente) { souPo = false; return } // virou GP enquanto isso: não rebaixa
-    if (await setRoleComRetry($, p, sid, 'po', 8)) $.ui.toast(tr('Esta sessão entrou como PO em {nome}', { nome: p.name }))
-    else souPo = false // servidor antigo (400) ou fora do ar: ignora sem erro
+    if (!papelFalhaPendente) return
+    papelFalhaPendente = false // antes do envio: o poll e o prompt podem chegar juntos, e a linha sai uma vez só
+    const geracao = geracaoSessao
+    const r = await api($, 'POST', '/api/events', { project: p.key, session: sid, type: 'papel.falha', ts: Date.now(), data: { motivo: 'marca' } }).catch(() => ({ ok: false }))
+    if (!r.ok && geracao === geracaoSessao) papelFalhaPendente = true // fica para o próximo contato
   } catch {
-    souPo = false
+    // fica para o próximo contato
   }
 }
 
@@ -1030,16 +1067,139 @@ function enviarCota($: EngineInterface, e: unknown): void {
 }
 
 type Pub = { id: string; viewers: number }
-async function publish($: EngineInterface, body: Record<string, unknown>): Promise<Pub | null> {
+
+// V1-204 (#549): toda falha de publicação fica no log de debug e em memória (sem token nem texto da pergunta) e vai ao
+// servidor no próximo contato que der certo.
+type Falha = { ts: number; motivo: string; kind: string; tool: string; tentativas: number }
+const MAX_FALHAS = 50
+let falhas: Falha[] = []
+function anotarFalha($: EngineInterface, body: Record<string, unknown>, motivo: string, tentativas: number): void {
+  const kind = String(body.kind ?? 'ask')
+  falhas.push({ ts: Date.now(), motivo, kind, tool: String(body.tool ?? ''), tentativas })
+  if (falhas.length > MAX_FALHAS) falhas = falhas.slice(-MAX_FALHAS)
+  logDebug($, `escritorio: publish falhou (${kind}, tentativa ${tentativas}): ${motivo}`)
+}
+async function enviarFalhas($: EngineInterface): Promise<void> {
+  if (!falhas.length) return
+  const lote = falhas
+  falhas = []
   try {
-    if (!(await ready($))) return null
     const p = await ensureProject($)
-    const r = await api($, 'POST', '/api/questions', { project: p.key, session: await sessionId($), ...body })
-    return r.ok && r.json?.id ? { id: r.json.id, viewers: r.json.viewers ?? 0 } : null
+    const r = await api($, 'POST', '/api/decisoes/falhas', { project: p.key, session: await sessionId($), falhas: lote })
+    if (!r.ok && r.status !== 404) falhas = [...lote, ...falhas].slice(-MAX_FALHAS) // 404: servidor antigo, sem a rota
+  } catch {
+    falhas = [...lote, ...falhas].slice(-MAX_FALHAS)
+  }
+}
+
+type Tentativa = { pub: Pub | null; definitivo: boolean }
+async function tentarPublicar($: EngineInterface, body: Record<string, unknown>, n: number): Promise<Tentativa> {
+  let motivo = ''
+  let definitivo = false
+  try {
+    if (!(await ready($))) {
+      // V1-204 (#549): sem Node, Node antigo ou porta de outro programa não se resolvem repetindo; só o `nao-subiu` tenta de novo
+      motivo = problem ?? 'servidor-fora'
+      definitivo = !!problem && problem !== 'nao-subiu'
+    } else {
+      const p = await ensureProject($)
+      const r = await api($, 'POST', '/api/questions', { project: p.key, session: await sessionId($), ...body, tentativa: n })
+      if (r.ok && r.json?.id) {
+        void enviarFalhas($)
+        return { pub: { id: r.json.id, viewers: r.json.viewers ?? 0 }, definitivo: false }
+      }
+      motivo = r.status ? `http-${r.status}` : 'sem-token'
+      definitivo = r.status === 400 || r.status === 403 || r.status === 413 // conteúdo recusado: repetir não adianta
+    }
   } catch (err) {
-    $.ui.log(`escritorio: publish falhou: ${String(err)}`, { to: 'debug' })
+    motivo = 'excecao'
+    logDebug($, `escritorio: publish falhou: ${errText(err)}`)
+  }
+  anotarFalha($, body, motivo, n)
+  return { pub: null, definitivo }
+}
+
+// Uma publicação em andamento. `semCaixa`: não há caixa no app onde responder (fim de turno, -p ou diálogo dispensado).
+type Envio = { kind: string; pergunta: string; semCaixa: boolean; cancelado: boolean; publicado: boolean; avisado: boolean; acordar: (() => void) | null }
+const envios = new Set<Envio>()
+const novoEnvio = (kind: string, pergunta: string): Envio => ({ kind, pergunta, semCaixa: false, cancelado: false, publicado: false, avisado: false, acordar: null })
+function cancelarEnvio(x: Envio): void {
+  x.cancelado = true
+  envios.delete(x)
+  x.acordar?.()
+}
+function cancelarEnvios(filtro: (x: Envio) => boolean): void {
+  for (const x of [...envios]) if (filtro(x)) cancelarEnvio(x)
+}
+// Espera crescente entre as tentativas (75 s ao todo). Com `$.clock.after`: roda em segundo plano sem gastar o orçamento do hook.
+const ESPERAS_PUBLICAR_MS = [1000, 2000, 4000, 8000, 15000, 20000, 25000]
+function pausaPublicar($: EngineInterface, x: Envio, ms: number): Promise<void> {
+  return new Promise<void>(resolve => {
+    let timer: { cancel: () => void } | undefined
+    const fim = () => {
+      x.acordar = null
+      timer?.cancel?.()
+      resolve()
+    }
+    x.acordar = fim
+    timer = $.clock.after(ms, fim)
+  })
+}
+function avisarNaoChegou($: EngineInterface, x: Envio): void {
+  if (x.avisado) return // uma vez por pedido
+  x.avisado = true
+  const msg = (x.semCaixa ? tr('Esta pergunta não chegou ao escritório: {pergunta}', { pergunta: x.pergunta }) : tr('Esta decisão não chegou ao escritório. Responda aqui no app: {pergunta}', { pergunta: x.pergunta })).slice(0, 300)
+  try {
+    $.ui.toast(msg)
+    void Promise.resolve($.ui.notify(msg, { title: tr('Escritório de Agentes@@título da notificação') })).catch(() => {})
+  } catch {
+    // sem aviso: o registro fica
+  }
+}
+// O prazo venceu (ou o diálogo foi dispensado) antes de qualquer tentativa dar certo: já não há onde responder.
+function avisarPrazoSemEscritorio($: EngineInterface, x: Envio, desfecho: string): void {
+  if (x.publicado || (desfecho !== 'timeout' && desfecho !== 'none')) return
+  x.semCaixa = true
+  avisarNaoChegou($, x)
+}
+let envioSeq = 0
+const novoClientId = (): string => `${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 8)}.${++envioSeq}`
+// Espera só a 1a tentativa (o diálogo do chat abre logo depois); `final` segue em segundo plano. Uma tentativa que dá certo
+// depois do cancelamento fecha o cartão na hora (nunca cartão velho); o `clientId` impede o duplicado.
+async function publicarComTentativas($: EngineInterface, body: Record<string, unknown>, envio: Envio): Promise<{ primeira: Pub | null; final: Promise<Pub | null> }> {
+  const corpo = { ...body, clientId: novoClientId() }
+  const fechar = (pub: Pub): null => {
+    void answerAs($, pub.id, { answers: {} })
     return null
   }
+  envios.add(envio)
+  const t = await tentarPublicar($, corpo, 1)
+  if (t.pub) envio.publicado = true
+  if (t.pub || t.definitivo || envio.cancelado) {
+    envios.delete(envio)
+    const pub = t.pub && envio.cancelado ? fechar(t.pub) : t.pub
+    if (!t.pub && !envio.cancelado) avisarNaoChegou($, envio)
+    return { primeira: pub, final: Promise.resolve(pub) }
+  }
+  const final = (async (): Promise<Pub | null> => {
+    for (let i = 0; i < ESPERAS_PUBLICAR_MS.length; i++) {
+      await pausaPublicar($, envio, ESPERAS_PUBLICAR_MS[i]!)
+      if (envio.cancelado) return null
+      failUntil = 0 // a espera entre as tentativas já espaça: a pausa de falha do ready() não pode consumi-las
+      const r = await tentarPublicar($, corpo, i + 2)
+      if (envio.cancelado) return r.pub ? fechar(r.pub) : null
+      if (r.pub) {
+        envio.publicado = true
+        return r.pub
+      }
+      if (r.definitivo) break
+    }
+    avisarNaoChegou($, envio)
+    return null
+  })()
+    .catch(() => null)
+    .finally(() => envios.delete(envio))
+  return { primeira: null, final }
 }
 
 async function getQuestion($: EngineInterface, id: string, waitS: number): Promise<QuestionState | null> {
@@ -1055,26 +1215,52 @@ async function answerAs($: EngineInterface, id: string, body: Record<string, unk
   }
 }
 
+// V1-203 (#548): a caixa do app já foi respondida (ou o prazo venceu): a pessoa fica sabendo; o que vier depois nela não muda nada.
+let avisoSeq = 0
+function avisarResposta($: EngineInterface, msg: string): void {
+  try {
+    $.ui.toast(msg, { timeoutMs: 10000 })
+    void Promise.resolve($.ui.notify(msg, { title: tr('Escritório de Agentes@@título da notificação'), key: `respondida-${++avisoSeq}` })).catch(() => {})
+  } catch {
+    // sem aviso: o resultado não muda
+  }
+}
+
 // AskUserQuestion: publica e corre o diálogo nativo contra o navegador. A 1a resposta vale.
 async function handleAsk($: EngineInterface, e: any, next: any): Promise<any> {
   const agentId: string | undefined = e.agentId || undefined
   const files = takeFiles(changedFiles, agentId ?? '')
-  const pub = await publish($, { tool: 'AskUserQuestion', toolUseId: e.tool_use_id ?? '', questions: e.questions, files, ...(agentId ? { agentId } : {}) })
-  if (!pub) return next(e)
+  const envio = novoEnvio('ask', String(e.questions?.[0]?.question ?? ''))
+  const { final } = await publicarComTentativas($, { tool: 'AskUserQuestion', toolUseId: e.tool_use_id ?? '', questions: e.questions, files, ...(agentId ? { agentId } : {}) }, envio)
   let stopped = false
-  const remote = pollOffice(() => getQuestion($, pub.id, 3), { stop: () => stopped, pauseMs: 300, sleep: ms => $.clock.sleep(ms) })
+  let id = ''
+  const remote = final.then(p => {
+    if (!p || stopped) return null
+    id = p.id
+    return pollOffice(() => getQuestion($, p.id, 3), { stop: () => stopped, pauseMs: 300, tolerante: true, sleep: ms => $.clock.sleep(ms) })
+  })
   const native = next(e)
   try {
     const res = await raceAnswer(native, remote)
     stopped = true
     if (res.from === 'chat') {
-      void answerAs($, pub.id, { answers: nativeAnswers(res.value) ?? {} })
+      if (id) void answerAs($, id, { answers: nativeAnswers(res.value) ?? {} })
       return res.value
     }
-    $.ui.toast(tr('Pergunta respondida pelo escritório'))
+    const pergunta = String(e.questions?.[0]?.question ?? '')
+    const valeu = Object.values(res.answers).join(', ')
+    avisarResposta($, textoJaRespondida(pergunta, valeu))
+    // o motor fecha o diálogo (resolve com erro, sem `answers`); só uma resposta de verdade é tardia
+    native.then(
+      (v: any) => {
+        if (v && v.deny === undefined && v.isError !== true && Object.keys(nativeAnswers(v) ?? {}).length) avisarResposta($, textoRespostaTardia(pergunta, valeu))
+      },
+      () => {},
+    )
     return { result: { questions: e.questions, answers: res.answers } }
   } finally {
     stopped = true
+    cancelarEnvio(envio) // respondida (ou o diálogo falhou): as tentativas pendentes param
   }
 }
 
@@ -1091,12 +1277,42 @@ const paineisAsk = atom({ plugin: 'escritorio-agentes', key: 'askPanels' } as co
 let painelSeq = 0
 
 type PerguntaNoChat = { answer: Promise<string>; close: () => void }
+// Abaixo disso, uma recusa não passou por uma pessoa: não houve caixa e vale abrir a do `$.ui.ask` (sem abrir duas).
+const RECUSA_SEM_CAIXA_MS = 1000
+
+// V1-203 (#548): a caixa aberta por `$.agent.call` pode ser fechada pelo sinal (o `$.ui.ask` não tem cancelamento). Sem a API, ou
+// se ela lançar/recusar na hora sem ter sido cortada, vale o `$.ui.ask` de sempre. Sem `agentId`: a conversa principal.
+function caixaFechavel($: EngineInterface, texto: string, header: string, opcoes: PainelAsk['opcoes'], ask: () => Promise<string>): PerguntaNoChat {
+  const corte = new AbortController()
+  let fim = false
+  // como o `$.ui.ask`: sem ao menos duas opções, a caixa leva Yes/No (e o texto livre em "Other")
+  const rotulos: PainelAsk['opcoes'] = opcoes.length >= 2 ? opcoes : [{ rotulo: 'Yes' }, { rotulo: 'No' }]
+  const input = { questions: [{ question: texto, header: header.slice(0, 12), multiSelect: false, options: rotulos.map(o => ({ label: o.rotulo, description: o.descricao || '' })) }] }
+  const inicio = Date.now()
+  const answer = (async (): Promise<string> => {
+    let r: unknown = null
+    let lancou = false
+    try {
+      r = await $.agent.call({ tool: 'AskUserQuestion', input }, { signal: corte.signal })
+    } catch {
+      lancou = true
+    }
+    const v = respostaDaCaixa(r, texto) // resposta dada antes de o corte pegar continua valendo como resposta (tardia)
+    if (v !== null) return v
+    if (corte.signal.aborted) throw new Error('caixa fechada')
+    const recusou = (r as { deny?: unknown } | null)?.deny !== undefined && Date.now() - inicio < RECUSA_SEM_CAIXA_MS
+    if (!lancou && !recusou) throw new Error('caixa dispensada')
+    return ask()
+  })().finally(() => { fim = true })
+  answer.catch(() => {})
+  return { answer, close: () => { if (!fim) corte.abort() } }
+}
 
 async function perguntarNoChat(
   $: EngineInterface,
-  a: Omit<PainelAsk, 'resposta'> & { ask: () => Promise<string> },
+  a: Omit<PainelAsk, 'resposta'> & { ask: () => Promise<string>; texto: string; header: string },
 ): Promise<PerguntaNoChat> {
-  const nativo = (): PerguntaNoChat => ({ answer: a.ask(), close: () => {} })
+  const nativo = (): PerguntaNoChat => caixaFechavel($, a.texto, a.header, a.opcoes, a.ask)
   let noTerminal = false
   try {
     noTerminal = usaPainelNoTerminal(await $.session.surfaces())
@@ -1162,6 +1378,14 @@ async function perguntarNoChat(
   }
 }
 
+// Venceu o escritório ou o prazo: avisa, e a resposta que chegar depois na caixa que sobrou só gera o aviso (uma vez).
+function avisarDesfecho($: EngineInterface, pergunta: string, out: AskOutcome<string>, native: Promise<string>): void {
+  if (out.from !== 'office' && out.from !== 'timeout') return
+  const valeu = out.from === 'office' ? (out.answers[pergunta] ?? Object.values(out.answers)[0] ?? '') : null
+  avisarResposta($, textoJaRespondida(pergunta, valeu))
+  native.then(() => avisarResposta($, textoRespostaTardia(pergunta, valeu)), () => {}) // dispensada ou cortada: nada
+}
+
 // #41: PerguntarAoUsuario. Sub-agentes (e o líder) perguntam e ESPERAM; vale a 1a resposta, do escritório
 // (sala de vidro, no personagem do `agentId` do chamador) ou do diálogo do chat. Prazo vencido devolve
 // "sem resposta" e nada trava. Servido no `tool.call`, antes da checagem de permissão.
@@ -1171,23 +1395,29 @@ async function handlePerguntar($: EngineInterface, e: any): Promise<any> {
   const agentId: string | undefined = e.agentId || undefined
   const end = Date.now() + p.prazoMs
   const files = takeFiles(changedFiles, agentId ?? '')
-  const pub = await publish($, { kind: 'ask', tool: PERGUNTAR_NAME, toolUseId: e.tool_use_id ?? '', questions: perguntaQuestions(p), files, ...(agentId ? { agentId } : {}) })
+  const envio = novoEnvio('ask', p.pergunta)
+  const { primeira: pub, final } = await publicarComTentativas($, { kind: 'ask', tool: PERGUNTAR_NAME, toolUseId: e.tool_use_id ?? '', questions: perguntaQuestions(p), files, ...(agentId ? { agentId } : {}) }, envio)
   // Escritório fechado (viewers 0) ou servidor fora: o aviso vai ao próprio Claude (toast e notificação) e o diálogo do chat responde.
   const aviso = (agentId ? tr('Um sub-agente pergunta: {pergunta}', { pergunta: p.pergunta }) : tr('O Claude pergunta: {pergunta}', { pergunta: p.pergunta })).slice(0, 200)
   $.ui.toast(aviso)
   if (!pub || pub.viewers === 0) void Promise.resolve($.ui.notify(aviso, { title: tr('Escritório de Agentes@@título da notificação') })).catch(() => {})
   let stopped = false
-  const remote = pub
-    ? pollOffice(() => getQuestion($, pub.id, 3), { stop: () => stopped, maxMs: p.prazoMs, pauseMs: 300, sleep: ms => $.clock.sleep(ms) }).then(a => a ?? (Date.now() >= end ? ('timeout' as const) : null))
-    : Promise.resolve(null)
+  let id = ''
+  const remote = final.then(q => {
+    if (!q || stopped) return null
+    id = q.id
+    return pollOffice(() => getQuestion($, q.id, 3), { stop: () => stopped, maxMs: p.prazoMs, pauseMs: 300, tolerante: true, sleep: ms => $.clock.sleep(ms) }).then(a => a ?? (Date.now() >= end ? ('timeout' as const) : null))
+  })
   const chat = await perguntarNoChat($, {
     titulo: p.header || tr('Plugin'),
     pergunta: p.pergunta,
     opcoes: p.opcoes.map(rotulo => ({ rotulo })),
+    texto: p.pergunta,
+    header: p.header || tr('Pergunta'),
     ask: () => $.ui.ask(p.pergunta, p.opcoes.length >= 2 ? { options: p.opcoes, ...(p.header ? { header: p.header } : {}) } : p.header ? { header: p.header } : undefined),
   })
   const native = chat.answer
-  native.catch(() => {}) // dispensado ou -p: o escritório ainda pode responder
+  native.catch(() => { envio.semCaixa = true }) // dispensado ou -p: o escritório ainda pode responder
   let timer: { cancel: () => void } | undefined
   const tm = new Promise<void>(r => {
     timer = $.clock.after(p.prazoMs, () => r())
@@ -1197,14 +1427,16 @@ async function handlePerguntar($: EngineInterface, e: any): Promise<any> {
     out = await raceAsk(native, remote, tm)
   } finally {
     stopped = true
+    cancelarEnvio(envio)
     timer?.cancel?.()
     chat.close() // escritório, prazo ou ninguém venceu: fecha o painel do terminal (se o chat venceu, já fechou)
   }
-  if (pub) {
-    if (out.from === 'chat') void answerAs($, pub.id, { answers: { [p.pergunta]: out.value } })
-    else if (out.from === 'timeout' || out.from === 'none') void answerAs($, pub.id, { answers: { [p.pergunta]: tr('(sem resposta no prazo)') } })
+  avisarPrazoSemEscritorio($, envio, out.from)
+  if (id) {
+    if (out.from === 'chat') void answerAs($, id, { answers: { [p.pergunta]: out.value } })
+    else if (out.from === 'timeout' || out.from === 'none') void answerAs($, id, { answers: { [p.pergunta]: tr('(sem resposta no prazo)') }, reason: 'prazo' })
   }
-  if (out.from === 'office') $.ui.toast(tr('Pergunta respondida pelo escritório'))
+  avisarDesfecho($, p.pergunta, out, native)
   return { result: respostaTexto(p, out) }
 }
 
@@ -1216,23 +1448,29 @@ async function handleDecisao($: EngineInterface, e: any): Promise<any> {
   const agentId: string | undefined = e.agentId || undefined
   const end = Date.now() + p.prazoMs
   const expiresAt = Math.round(end)
-  const pub = await publish($, { kind: 'decision', tool: PEDIR_NAME, toolUseId: e.tool_use_id ?? '', questions: decisaoQuestions(p), recommended: p.recomendada, context: p.contexto, allowFreeText: true, expiresAt, ...(agentId ? { agentId } : {}) })
+  const envio = novoEnvio('decision', p.pergunta)
+  const { primeira: pub, final } = await publicarComTentativas($, { kind: 'decision', tool: PEDIR_NAME, toolUseId: e.tool_use_id ?? '', questions: decisaoQuestions(p), recommended: p.recomendada, context: p.contexto, allowFreeText: true, expiresAt, ...(agentId ? { agentId } : {}) }, envio)
   const aviso = (agentId ? tr('Um sub-agente pede uma decisão: {pergunta}', { pergunta: p.pergunta }) : tr('O Claude pede uma decisão: {pergunta}', { pergunta: p.pergunta })).slice(0, 200)
   $.ui.toast(aviso)
   if (!pub || pub.viewers === 0) void Promise.resolve($.ui.notify(aviso, { title: tr('Escritório de Agentes@@título da notificação') })).catch(() => {})
   let stopped = false
-  const remote = pub
-    ? pollOffice(() => getQuestion($, pub.id, 3), { stop: () => stopped, maxMs: p.prazoMs, pauseMs: 300, sleep: ms => $.clock.sleep(ms) }).then(a => a ?? (Date.now() >= end ? ('timeout' as const) : null))
-    : Promise.resolve(null)
+  let id = ''
+  const remote = final.then(q => {
+    if (!q || stopped) return null
+    id = q.id
+    return pollOffice(() => getQuestion($, q.id, 3), { stop: () => stopped, maxMs: p.prazoMs, pauseMs: 300, tolerante: true, sleep: ms => $.clock.sleep(ms) }).then(a => a ?? (Date.now() >= end ? ('timeout' as const) : null))
+  })
   const chat = await perguntarNoChat($, {
     titulo: tr('Decisão'),
     pergunta: p.pergunta,
     contexto: p.contexto || undefined,
     opcoes: p.opcoes.map((o, i) => ({ rotulo: o.rotulo, descricao: o.descricao || undefined, recomendada: p.recomendada === i })),
+    texto: p.contexto ? `${p.pergunta}\n\n${p.contexto}` : p.pergunta,
+    header: tr('Decisão'),
     ask: () => $.ui.ask(p.contexto ? `${p.pergunta}\n\n${p.contexto}` : p.pergunta, { options: p.opcoes.map(o => o.rotulo), header: tr('Decisão') }),
   })
   const native = chat.answer
-  native.catch(() => {}) // dispensado ou -p: o escritório ainda pode responder
+  native.catch(() => { envio.semCaixa = true }) // dispensado ou -p: o escritório ainda pode responder
   let timer: { cancel: () => void } | undefined
   const tm = new Promise<void>(r => {
     timer = $.clock.after(p.prazoMs, () => r())
@@ -1242,14 +1480,16 @@ async function handleDecisao($: EngineInterface, e: any): Promise<any> {
     out = await raceAsk(native, remote, tm)
   } finally {
     stopped = true
+    cancelarEnvio(envio)
     timer?.cancel?.()
     chat.close() // escritório, prazo ou ninguém venceu: fecha o painel do terminal (se o chat venceu, já fechou)
   }
-  if (pub) {
-    if (out.from === 'chat') void answerAs($, pub.id, { answers: { [p.pergunta]: out.value } })
-    else if (out.from === 'timeout' || out.from === 'none') void answerAs($, pub.id, { answers: { [p.pergunta]: tr('(sem resposta no prazo)') } })
+  avisarPrazoSemEscritorio($, envio, out.from)
+  if (id) {
+    if (out.from === 'chat') void answerAs($, id, { answers: { [p.pergunta]: out.value } })
+    else if (out.from === 'timeout' || out.from === 'none') void answerAs($, id, { answers: { [p.pergunta]: tr('(sem resposta no prazo)') }, reason: 'prazo' })
   }
-  if (out.from === 'office') $.ui.toast(tr('Decisão tomada pelo escritório'))
+  avisarDesfecho($, p.pergunta, out, native)
   return { result: respostaDecisao(p, out) }
 }
 
@@ -1270,7 +1510,7 @@ async function handlePropor($: EngineInterface, e: any): Promise<any> {
     end = Date.now() + p.prazoMs
     const r = await api($, 'POST', '/api/questions', {
       kind: 'session', project: proj.key, session: await sessionId($), tool: PROPOR_NAME, toolUseId: e.tool_use_id ?? '', context: p.contexto, expiresAt: Math.round(end),
-      proposal: { name: p.nome, prompt: p.prompt, model: p.modelo, effort: p.effort, project: p.projeto || proj.key },
+      proposal: { name: p.nome, prompt: p.prompt, model: p.modelo, effort: p.effort, project: p.projeto || proj.key, ...(p.papel ? { papel: p.papel } : {}) },
       ...(agentId ? { agentId } : {}),
     })
     if (!r.ok || !r.json?.id) return { result: tr('O escritório recusou a proposta: {motivo}', { motivo: erroDoServidor(r.json, r.status) }), isError: true }
@@ -1313,7 +1553,7 @@ async function handleEnfileirar($: EngineInterface, e: any): Promise<any> {
     if (!(await ready($))) return semServidor
     const proj = await ensureProject($)
     const r = await api($, 'POST', '/api/session-queue', {
-      project: proj.key, session: await sessionId($), name: p.nome, prompt: p.prompt, model: p.modelo, effort: p.effort, context: p.contexto, targetProject: p.projeto || proj.key,
+      project: proj.key, session: await sessionId($), name: p.nome, prompt: p.prompt, model: p.modelo, effort: p.effort, context: p.contexto, targetProject: p.projeto || proj.key, ...(p.papel ? { papel: p.papel } : {}),
     })
     if (!r.ok || !r.json?.id) return { result: tr('O escritório recusou o pedido: {motivo}', { motivo: erroDoServidor(r.json, r.status) }), isError: true }
     $.ui.toast(tr('Pedido de sessão na fila do escritório: {nome}', { nome: p.nome }).slice(0, 200))
@@ -1378,6 +1618,8 @@ async function resultadoFila($: EngineInterface, x: Entrega, outcome: 'executado
 async function conferirPedidoFila($: EngineInterface, input: unknown): Promise<{ pedido?: Entrega; bloqueio?: string }> {
   const x = casarPedido(input, filaTurno.filter(i => !i.emUso))
   if (!x) return marcadorFila(input) ? { bloqueio: tr('Este pedido da fila não foi entregue neste turno (ou já foi aberto): não abra a sessão. Ele é entregue na próxima mensagem do usuário, se ainda estiver na fila.') } : {}
+  // V1-214 (#561): pedido de PO sem a marca abriria uma sessão LT em silêncio
+  if (x.papel === 'po' && !temMarcaPo(input)) return { bloqueio: tr('O pedido "{nome}" é de um PO: chame start_session de novo com a linha {linha} isolada no brief.', { nome: x.name, linha: LINHA_PAPEL_PO }) }
   x.emUso = true // antes de qualquer await: a mesma chamada em paralelo não passa duas vezes
   try {
     const p = await ensureProject($)
@@ -1403,13 +1645,24 @@ async function fecharPedidoFila($: EngineInterface, x: Entrega, aceito: boolean)
 // V1-18 (#178): sessão parada esperando o usuário, sem ferramenta (kind waiting). Só a sessão principal.
 // Estado do turno: já houve wrap_up com ask (publicado), ou a última ferramenta foi uma pergunta/decisão.
 let turnWaitingPublished = false
+let turnoWaiting = 0 // sobe quando o estado do turno é zerado: uma confirmação atrasada não vale para o turno seguinte
+let wrapPendente: Envio | null = null // V1-204 (#549): wrap_up ainda tentando publicar (o fim do turno não passa por cima)
 let lastMainTool = ''
 // V1-25 (#194): origem do turno atual da sessão principal ('composer', 'plugin:<nome>', 'peer'...; '' se desconhecida)
 let mainTurnOrigin = ''
 const ASK_TOOLS: readonly string[] = ['AskUserQuestion', PERGUNTAR_TOOL, PEDIR_TOOL, PROPOR_TOOL]
 function publishWaiting($: EngineInterface, tool: 'wrap_up' | 'fim-de-turno', w: Waiting, toolUseId = ''): void {
   const questions = [{ question: w.question, header: tr('Próximo passo'), multiSelect: false, options: w.options.map(label => ({ label, description: '' })) }]
-  void publish($, { kind: 'waiting', tool, toolUseId, questions, context: w.context, allowFreeText: true }).catch(() => {})
+  cancelarEnvios(x => x.kind === 'waiting') // uma por sessão: a mais nova vale
+  const envio = novoEnvio('waiting', w.question)
+  envio.semCaixa = tool === 'fim-de-turno'
+  if (tool === 'wrap_up') wrapPendente = envio
+  const turno = turnoWaiting
+  void publicarComTentativas($, { kind: 'waiting', tool, toolUseId, questions, context: w.context, allowFreeText: true }, envio)
+    .then(r => r.final)
+    .then(p => { if (p && tool === 'wrap_up' && turno === turnoWaiting) turnWaitingPublished = true })
+    .catch(() => {})
+    .finally(() => { if (wrapPendente === envio) wrapPendente = null })
 }
 
 // V1-55 (#254): chamadas de ferramenta pendentes e quem espera a decisão delas (casamento por agente + ferramenta + entrada).
@@ -1461,9 +1714,13 @@ async function handlePermission($: EngineInterface, e: any, next: any): Promise<
       waitMs = PERM_WAIT_MS
     }
     const expiresAt = onlyApp ? undefined : permissionExpiresAt(Date.now(), waitMs) // prazo do navegador; depois o cartão vira "aprove no app"
-    const pub = await publish($, onlyApp
+    const corpo: Record<string, unknown> = onlyApp
       ? { kind: 'permission', tool, target, toolUseId: '', title: `${tool}: ${target}`, onlyInApp: true, ...(link ? { appLink: link } : {}), ...(nova ? { novaSessao: true, sessaoTitulo: nova.title } : {}), ...(agentId ? { agentId } : {}) }
-      : { kind: 'permission', tool, target, toolUseId: '', title: `${tool}: ${target}`, ...(agentId ? { agentId } : {}), ...(expiresAt ? { expiresAt } : {}) })
+      : { kind: 'permission', tool, target, toolUseId: '', title: `${tool}: ${target}`, ...(agentId ? { agentId } : {}), ...(expiresAt ? { expiresAt } : {}) }
+    corpo.clientId = novoClientId()
+    let tent = await tentarPublicar($, corpo, 1)
+    if (!tent.pub && !tent.definitivo) tent = await tentarPublicar($, corpo, 2) // V1-204 (#549)
+    const pub = tent.pub
     if (!pub) return await nativeP
     if (pub.viewers === 0) {
       await answerAs($, pub.id, {}) // ninguém olhando: segue direto para o chat
@@ -1659,6 +1916,8 @@ function startPolling($: EngineInterface): void {
       if (r.json?.role === 'manager' || r.json?.role === 'po' || r.json?.role === 'lead') { souGerente = r.json.role === 'manager'; souPo = r.json.role === 'po' } // V1-16: rebaixamento/promoção feitos pelo painel (V1-47: e a marcação como PO)
       const voltouDoAr = pollFalhou && r.json != null // V1-77 (#299): o servidor esteve fora e voltou
       if (r.json != null) pollFalhou = false
+      if (r.json != null) void enviarFalhas($) // V1-204 (#549)
+      if (r.json != null) void enviarPapelFalha($) // V1-214 (#561)
       if (shouldResume(r.json?.known, lastResumeAt, Date.now())) {
         // O servidor reiniciou e não conhece esta sessão: avisa de novo (cwd, modelo) para ela voltar ao escritório.
         lastResumeAt = Date.now()
@@ -2117,10 +2376,12 @@ export const register: Register = on => {
     for (const id of [...conferencias.keys()]) pararConferencia(id)
     subsSemAssento.clear()
     kaZerar() // V1-37: cancela o timer do cache aquecido
+    cancelarEnvios(() => true) // V1-204 (#549): nada de cartão de sessão encerrada
     await emit($, 'session.end', { reason: e.reason })
     startSent = false
     primeiroPromptVisto = false
     souPo = false
+    papelFalhaPendente = false // V1-214 (#561): aviso de sessão encerrada não vai para a próxima
     bgLider = 0 // V1-131 (#392): o batimento não sobrevive à sessão
     bgEnviadoEm = 0
     bgStopEm = 0
@@ -2171,6 +2432,8 @@ export const register: Register = on => {
     const tool = e.tool as string
     const agentId = (a.agentId as string | undefined) || undefined
     const callId = String(a.tool_use_id ?? '')
+    // V1-203 (#548): a caixa que o próprio plugin abre não vira pergunta, evento nem "última ferramenta" no escritório
+    if (ehCaixaNossa(tool, (next as { origin?: { plugin?: unknown } }).origin?.plugin)) return next(e)
     // V1-34 (#211): antes do tool.start, o que o agente escreveu desde a última leitura (uma leitura por loop, limitada por `after`).
     try {
       await withDeadline($, conversa.aoChamarFerramenta(leitorConversa($), agentId), CONVERSA_PRAZO_MS)
@@ -2183,10 +2446,7 @@ export const register: Register = on => {
       // Caixa de "próximo passo" do Claude Desktop: publica em segundo plano e deixa a chamada seguir intacta.
       if (tool === WRAP_UP_TOOL) {
         const w = parseWrapUp(a)
-        if (w) {
-          turnWaitingPublished = true
-          publishWaiting($, 'wrap_up', w, callId)
-        }
+        if (w) publishWaiting($, 'wrap_up', w, callId) // `turnWaitingPublished` só com a publicação confirmada
       }
     }
     subAgiu(agentId) // V1-53: voltou a agir
@@ -2288,8 +2548,11 @@ export const register: Register = on => {
     // V1-176 (#494): aviso que entra no meio do turno não apaga o que o turno já fez (wrap_up publicado, última ferramenta).
     if (!(source === 'sistema' && s.turnId)) {
       turnWaitingPublished = false
+      turnoWaiting++
       lastMainTool = ''
     }
+    if (source === 'user') cancelarEnvios(x => x.kind === 'waiting') // a pessoa já respondeu: nada de cartão atrasado
+    void enviarPapelFalha($) // V1-214 (#561): o servidor pode ter voltado sem o poll ligado
     handoffs.onPrompt(e.text)
     // V1-47 (#224): o GP abre o PO com a linha `[escritorio:papel=po]` no brief; só o primeiro prompt vale e o GP nunca é rebaixado.
     if (!primeiroPromptVisto) {
@@ -2374,8 +2637,9 @@ export const register: Register = on => {
     reconciliarSubs($, sessaoLider === geracaoSessao ? listaLider : undefined, desdeLider) // V1-53: fim de turno do líder reconcilia os subs vivos (V1-58)
     void kaRequest($, true) // V1-37: sem turn.step visto, o fim do turno é a melhor hora-base
     // V1-18: fim de turno da sessão principal com pergunta no último parágrafo = esperando o usuário (sem duplicar com wrap_up/ferramentas de pergunta).
-    const skip = handoffAnswered || turnWaitingPublished || ASK_TOOLS.includes(lastMainTool) // o handoff é resposta ao escritório, nunca pergunta ao usuário
+    const skip = handoffAnswered || turnWaitingPublished || (!!wrapPendente && !wrapPendente.cancelado) || ASK_TOOLS.includes(lastMainTool) // o handoff é resposta ao escritório, nunca pergunta ao usuário
     turnWaitingPublished = false
+    turnoWaiting++
     lastMainTool = ''
     const r = await next(e)
     if (e.reason === 'answer' && !skip) {

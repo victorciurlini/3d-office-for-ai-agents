@@ -9,6 +9,36 @@ Cada versão é registrada nos dois idiomas: este arquivo e o `CHANGELOG.md`, em
 
 ## [Não lançado]
 
+## [1.4.0] - 2026-12-28
+
+Os custos à vista: um painel e um quadro na parede com o custo estimado de cada tarefa, papel e modelo. E mais: decisões que sempre chegam ao escritório, novas opções de aparência, a Demo completa e os modelos atuais do Claude.
+
+### Adicionado
+- **Custos na parede da sala de vidro (V1-174, #492):** um quadro na parede do fundo mostra os últimos 7 dias: uma coluna por dia, o custo estimado, o custo médio por tarefa e o tempo ativo médio, com os mesmos números do painel de Custos. Ele diz **estimativa**, o clique abre o painel e, sem permissão ou sem uso ainda, ele convida a abrir. No modo Demo os dados são inventados e marcados como **Simulação**. O quadro da cota ficou menor e foi para a direita, e a placa "Sala do Arquiteto" da parede virou uma plaquinha de metal na mesa.
+- **A sessão aberta pelo escritório nasce no papel pedido (V1-214, #561):** a `ProporSessao`, a `EnfileirarSessao` e o diálogo "Nova sessão" recebem o papel (PO ou LT, padrão LT), e os cartões da proposta e da fila o mostram por extenso ("PO (Product Owner)" ou "LT (Líder Técnico)") antes do seu clique. O PO já nasce na área de Produto, sem "Marcar como PO". Se o papel não puder ser aplicado, ou a sessão não aparecer em 60 s, você recebe um aviso.
+- **Modelos atuais (V1-200, #542):** Opus 5.6 e Sonnet 5.6 passam a ser o padrão e os oferecidos na escolha de modelo; quem ainda usa o 5.5 continua com nome e cor, e modelos novos de uma família conhecida recebem a cor dela.
+- **Demo atualizada (#536):** a Demo agora mostra as features recentes com dados de mentira e marcadas como simulação: o PO, o pesquisador e um LT parado; pedidos de permissão e propostas de sessão na sala de vidro; o aviso automático; o "Compactar com foco"; e o Kanban ligado a um GitHub Project de mentira, com histórico, LT, Dev e QA (dá para trocar para o quadro local). Nada é executado e a Demo não faz pedidos de rede.
+- **Visual especial (V1-199, #539):** campo novo "Visual especial" no editor de aparência, nunca sorteado. Com "Dgeison" ativo, os outros campos ficam desabilitados (as escolhas são preservadas) e o agente aparece com esse nome; nomes guardados e títulos de sessão não mudam. O conjunto: cabelo preto na altura do pescoço com fios brancos (cerca de um quarto), cavanhaque no mesmo tom, óculos de grau, boina bege, macacão claro de gola alta com alças, fivelas e corrente, e tênis preto de sola branca; colete do líder e blazer do arquiteto continuam por cima.
+- **Barba (V1-185, #505):** o editor de Aparência ganhou o campo Barba: nenhuma (padrão), bigode ou barba cheia, na cor do cabelo. Nunca é sorteada. Quem tem barba é desenhado sem os cílios grandes.
+- **Seis acessórios novos (V1-182, #502):** óculos quadrados, óculos de sol, headset, gorro, chapéu bucket e laço. Os quatro primeiros também entram no sorteio, então os agentes sem aparência escolhida podem mudar de acessório uma vez.
+- **Quatro cabelos novos (V1-181, #501):** rabo de cavalo, longo liso, cacheado e black power. Eles também entram no sorteio, então os agentes sem aparência escolhida podem mudar de cabelo uma vez.
+- **Três cabelos novos (V1-180, #500):** raspado, topete e chanel. Eles também entram no sorteio, então os agentes sem aparência escolhida podem mudar de cabelo uma vez.
+- **Cor da camisa (V1-179, #499):** o editor de Aparência agora deixa escolher a cor da camisa, ou voltar para a cor do papel.
+- **Coleta de uso de tokens (V1-170, #488):** com o seu consentimento, o servidor lê os transcripts do Claude Code de todos os projetos e guarda só números e identificadores (nunca texto de conversa) por 12 meses, nesta máquina, com opção de apagar.
+- **Uso ligado à tarefa e ao papel (V1-171, #489):** o uso passa a ser atribuído ao card, à branch ou à sessão e ao papel do agente, com o tempo corrido e o tempo ativo de cada tarefa. O que é do Gerente e do PO sem card aparece como **Gestão**, e o resto sem card em projeto com quadro, como **Não atribuído**.
+- **Painel de custo (V1-172, #490):** o botão **Custos** (atalho **U**) mostra o custo estimado, os tokens, o custo e o tempo ativo médios por tarefa e uma tabela de tarefas que dá para ordenar e filtrar por período, projeto, papel, modelo, tarefa e estado. Na primeira abertura ele explica o que é lido e pede a sua permissão; o histórico pode ser apagado ali mesmo. O custo é uma **estimativa pelo preço de tabela da API**, não o que você paga na assinatura; os preços podem ser ajustados num `precos.json` na pasta de dados. No modo Demo os dados são inventados.
+- **Gráficos no painel de custo (V1-173, #491):** entre os indicadores e a tabela, o painel de custo agora tem gráficos do custo por tarefa, papel e modelo, do custo ao longo do tempo (por dia, semana ou mês) e do tempo ativo por tarefa. Os totais fecham com os indicadores do mesmo filtro, e clicar numa barra ou coluna filtra o painel inteiro (clicar de novo desfaz). Tudo funciona também pelo teclado e no celular, com **Gestão** e **Não atribuído** diferenciados por padrão e nome.
+
+### Alterado
+- **Gráfico de custos no toque (V1-201, #543):** no celular ou tablet, o primeiro toque numa coluna do gráfico de custo (ou de tokens) no tempo agora só mostra aquele dia, semana ou mês e o valor. Para filtrar, toque de novo na mesma coluna ou use o botão **Filtrar este dia** (esta semana ou este mês). Mouse e teclado continuam como antes.
+- **Como receber versões novas (V1-193, #525):** o README público e a página agora explicam os quatro caminhos: o aviso do escritório, a atualização automática (vem desligada), os comandos à mão e o aviso de release pelo GitHub.
+- **Cota em barras na sala de vidro (V1-192, #524):** o quadro da cota de 5 h e semanal agora mostra, por padrão, uma barra por janela com o limite marcado no fim e a cor que muda conforme o uso se aproxima dele. No diálogo que abre ao clicar no quadro dá para escolher entre **Barras** e **Anéis** (o desenho anterior); a escolha fica salva no navegador.
+
+### Corrigido
+- **Caixa já respondida no escritório não fica mais como pendente (#548):** quando o escritório responde primeiro ou o prazo vence, as caixas de decisão e de pergunta do app fecham; nos três tipos de pergunta você recebe um aviso com a pergunta e a resposta que valeu, e uma resposta atrasada não muda nada.
+- **A decisão sempre chega ao escritório (#549):** se o servidor não responde, o plugin tenta de novo por 75 s sem segurar a caixa do app e, se desistir, avisa que a decisão não chegou. Turnos automáticos não trocam mais o cartão "Próximo passo" que você ainda não respondeu. As perguntas pendentes agora sobrevivem ao reinício do servidor (ficam em `pending-questions.json`, na sua pasta de dados), e publicações, fechamentos e falhas vão para o `decisoes.log`, sem texto.
+- **Sugestões do Kanban (V1-202, #544):** a faixa "Mover #N para …?" não cobre mais o Kanban, o detalhe do card nem as outras telas; no quadro ela tem um lugar próprio, acima das colunas. O botão "Movimento automático: ligado" voltou a ficar legível, inclusive com o mouse em cima.
+
 ## [1.3.1] - 2026-12-27
 
 Pequenas melhorias e correções: uma lista para abrir o computador de qualquer agente, a mesa inteira clicável, o botão Aparência no cabeçalho do painel e cabelos mais bonitos.

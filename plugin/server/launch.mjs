@@ -93,6 +93,13 @@ function validateChoice(value, list, label) {
   if (!found) throw new LaunchError(msg('lancador.escolha-invalida', { rotulo: rotulo(label), lista: list.join(', ') }))
   return found
 }
+// V1-214 (#561): papel pedido para a sessão nova. 'manager' nunca vale aqui; ausente = null (entra como LT).
+export function validatePapel(v) {
+  if (v === undefined || v === null || v === '') return null
+  if (v !== 'po' && v !== 'lt') throw new LaunchError(msg('lancador.papel-invalido'))
+  return v
+}
+
 export const validateModel = (v) => validateChoice(v, MODELOS_LANCADOR, 'modelo')
 export const validateEffort = (v) => validateChoice(v, EFFORTS_LANCADOR, 'effort')
 

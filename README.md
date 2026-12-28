@@ -29,24 +29,32 @@ claude plugin marketplace add victorciurlini/3d-office-for-ai-agents
 claude plugin install escritorio-agentes@escritorio-agentes
 ```
 
-To pin a version, use the tag: `claude plugin marketplace add victorciurlini/3d-office-for-ai-agents#v1.3.1`.
+To pin a version, use the tag: `claude plugin marketplace add victorciurlini/3d-office-for-ai-agents#v1.4.0`. A pinned install stays on that version: new versions don't arrive, even though the office may still tell you there is one.
 
 After installing, open a new Claude Code session (or run `/reload-plugins`).
 
-## Updating
+## Getting new versions
 
-**From the office.** In the live office, the `v<version>` badge shows the version in use. When a newer version exists, "new: X" and an **Update** button appear. The ↻ button checks again. Clicking Update opens a confirmation that shows the commands; nothing runs until you confirm.
+There are four ways to get a new version, or to hear about one.
 
-![Version badge, new-version notice, and Update button at the top of the office](imagens/07-atualizacao.png)
+1. **The notice in the office.** In the live office, the `v<version>` badge shows the version in use. When a newer version exists, "new: X" and an **Update** button appear. The ↻ button checks again. Clicking Update opens a confirmation that shows the commands; nothing runs until you confirm.
 
-**With commands.**
+   ![Version badge, new-version notice, and Update button at the top of the office](imagens/07-atualizacao.png)
 
-```bash
-claude plugin marketplace update escritorio-agentes
-claude plugin update escritorio-agentes@escritorio-agentes
-```
+2. **Automatic updates.** They are off by default for this marketplace. To turn them on, run `/plugin` in Claude Code, go to the **Marketplaces** tab, select `escritorio-agentes`, and turn on auto-update. Claude Code then updates the plugin some minutes after a session starts. To load the new version, run `/reload-plugins` or open a new session.
 
-**After updating** (with the button or the commands): restart the office server (see [Stop the server](#stop-the-server)) and run `/reload-plugins` in Claude Code, or open a new session. Without a restart, the old server stays up.
+3. **By hand.** In a terminal:
+
+   ```bash
+   claude plugin marketplace update escritorio-agentes
+   claude plugin update escritorio-agentes@escritorio-agentes
+   ```
+
+   Then run `/reload-plugins` in Claude Code, or open a new session.
+
+4. **Release notifications from GitHub.** With a GitHub account, open [the repository](https://github.com/victorciurlini/3d-office-for-ai-agents) and choose **Watch > Custom > Releases**. GitHub then tells you about each new release; it doesn't update anything.
+
+**After any update, automatic ones included,** restart the office server (see [Stop the server](#stop-the-server)). Without a restart, the old server stays up.
 
 ## First use
 
@@ -113,14 +121,15 @@ Opening a session works only when the request is **typed in the Claude app itsel
 
 - **An agent's computer:** click the agent's desk, or open **Computers** in the top bar (shortcut **C**) and pick one from the list, to read that agent's prompts, replies and tool calls, updated live. It is a summary of what the office receives, not the Claude app's screen.
 - **Project Manager dashboard:** click the monitor at the Project Manager's desk to see the team, what is waiting for you, the cards in progress and in review, and each session's context usage.
-- **Claude quota:** a chart on the glass room shows your 5-hour and weekly usage, one ring each. The color changes with usage, and a symbol appears at warning and critical levels. Click it to see when they renew. It reads **Unavailable** until the first reading arrives.
+- **Claude quota:** a chart on the glass room shows your 5-hour and weekly usage, one bar each, with the limit marked at the end. The color changes with usage, and a symbol appears at warning and critical levels. Click it to see when they renew or to switch to rings. It reads **Unavailable** until the first reading arrives.
+- **Costs:** the **Costs** button in the top bar (shortcut **U**) shows the estimated cost, tokens and active time by task, role and model, with filters and charts. A board on the glass room wall sums up the last 7 days. It is off until you allow it: the office then reads the Claude Code transcripts on this computer and stores only numbers and identifiers, never conversation text. The cost is an estimate at the API list price, not what you pay on a subscription. Details in [PRIVACY.md](PRIVACY.md).
 - **Names:** use **Rename** in the agent panel to give a session or subagent your own name.
 
 ### Make it yours
 
 In the live office:
 
-- **Looks:** the **Appearance** button (T-shirt icon) in the agent panel header changes colors, hair style and accessory, for that session or for every agent of the same profile. In the Cast, the wardrobe sets a default look per profile or per role.
+- **Looks:** the **Appearance** button (T-shirt icon) in the agent panel header changes colors, hair style, beard and accessory, for that session or for every agent of the same profile. In the Cast, the wardrobe sets a default look per profile or per role.
 - **Roles and islands:** create your own roles in the Cast (up to 12). A role can have its own island of desks (room for 4), also created and deleted in edit mode.
 
 ![Appearance editor: a large preview of the character next to color, hair style and accessory options](imagens/08-aparencia.png)
@@ -303,7 +312,7 @@ Follow the steps in order. Stop the server **before** you uninstall: it keeps ru
    claude plugin marketplace remove escritorio-agentes
    ```
 
-3. **Delete the data folder `~/.escritorio-agentes/`.** It holds the access `token` for the local server, `cwds.json` (the remembered working folders), the roles (who the Project Manager is), the links to GitHub Projects, each project's Kanban cache (card titles, descriptions, and assignees), your custom roles, character looks and names, the queued session requests (with the whole prompt) and, if they exist, backups. Nothing there expires on its own. Details in [PRIVACY.md](PRIVACY.md).
+3. **Delete the data folder `~/.escritorio-agentes/`.** It holds the access `token` for the local server, `cwds.json` (the remembered working folders), the roles (who the Project Manager is), the links to GitHub Projects, each project's Kanban cache (card titles, descriptions, and assignees), your custom roles, character looks and names, the queued session requests (with the whole prompt), the token usage history (only if you allowed it) and, if they exist, backups. Only the usage history expires on its own, after 12 months. Details in [PRIVACY.md](PRIVACY.md).
 
    PowerShell (Windows):
 

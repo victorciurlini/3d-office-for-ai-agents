@@ -7,6 +7,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { acharRegras } from './segredos.mjs'
+import { branchCardNumber } from './github-sync.mjs'
 
 export const VERSAO = 1
 export const RETENCAO_MESES = 12
@@ -19,6 +20,8 @@ const REGISTRO = 48 // hash 12 | grupo u32 | instante f64 | 6 x u32
 export const CAMPOS_TOKENS = Object.freeze(['entrada', 'saida', 'cacheLeitura', 'escrita5m', 'escrita1h', 'escritaSemPrazo'])
 export const TETO_LINHAS = 5000
 const PADRAO_LINHAS = 2000
+const PAUSA_MAX_MS = 5 * 60 * 1000 // intervalo maior que isto não conta como tempo ativo (#489)
+const TIPOS_DE_GESTAO = new Set(['po', 'product-owner', 'gp', 'gerente', 'gerente-de-projeto', 'project-manager'])
 
 // ---------- o que a tela mostra antes do consentimento (#490); tem de bater com PRIVACY.md / PRIVACIDADE.md ----------
 const item = (codigo, pt, en, campos) => Object.freeze({ codigo, pt, en, ...(campos ? { campos: Object.freeze(campos) } : {}) })
@@ -34,7 +37,7 @@ export const INVENTARIO = Object.freeze({
     item('uso.guarda.modelo', 'Modelo, velocidade e a marca de pedido com prompt acima de 100 mil tokens.', 'Model, speed and the mark for requests with a prompt above 100 thousand tokens.', ['modelo', 'speed', 'acima100k']),
     item('uso.guarda.tokens', 'Número de respostas e de tokens: entrada, saída, leitura de cache e escrita de cache (5 min, 1 h e sem prazo informado).', 'Number of responses and tokens: input, output, cache read and cache write (5 min, 1 h and no duration given).', ['respostas', ...CAMPOS_TOKENS]),
     item('uso.guarda.card', 'Número do card, e de onde veio: o nome da branch ou a descrição do sub-agente.', 'Card number and where it came from: the branch name or the sub-agent description.', ['cardBranch', 'cardDescricao', 'card', 'cardOrigem']),
-    item('uso.guarda.controle', 'Controle da leitura: identificadores embaralhados (com sal local) de respostas e de arquivos, até onde cada arquivo foi lido e a data do consentimento.', 'Reading bookkeeping: salted hashes of responses and files, how far each file was read and the consent date.', ['versao', 'sal', 'geracao', 'bytesIds', 'proximoGrupo', 'primeiraCarga', 'ultimaLeitura', 'grupos', 'agentes', 'arquivos', 'n', 'lido', 'tamanho', 'mudado', 'inicio', 'inicioLen', 'meta', 'proj', 'consentido', 'em']),
+    item('uso.guarda.controle', 'Controle da leitura: identificadores embaralhados (com sal local) de respostas e de arquivos, o instante e os números de tokens de cada resposta, até onde cada arquivo foi lido e a data do consentimento. Papel, vínculo com card e título são cruzados só na hora da consulta e não vão para uso/.', 'Reading bookkeeping: salted hashes of responses and files, the instant and token numbers of each response, how far each file was read and the consent date. Role, card link and title are only combined at query time and are not written to uso/.', ['versao', 'sal', 'geracao', 'bytesIds', 'proximoGrupo', 'primeiraCarga', 'ultimaLeitura', 'grupos', 'agentes', 'arquivos', 'n', 'lido', 'tamanho', 'mudado', 'inicio', 'inicioLen', 'meta', 'proj', 'consentido', 'em']),
   ]),
   onde: item('uso.onde', 'Na pasta uso/ de ~/.escritorio-agentes/ (ou de ESCRITORIO_DIR), só nesta máquina.', 'In the uso/ folder of ~/.escritorio-agentes/ (or of ESCRITORIO_DIR), on this machine only.'),
   retencao: item('uso.retencao', 'Por 12 meses; o que for mais antigo é apagado.', 'For 12 months; anything older is deleted.'),
@@ -150,11 +153,12 @@ export function criarColetor({ claudeDir, dir, fs = fsReal, agora = () => Date.n
   let est = null // estado em memória
   let porN = new Map(), porChave = new Map()
   let ids = null // { mapa, buf, n, sujos }: só durante a leitura
+  let cacheInstantes = null // { chave, porGrupo }: a consulta de tarefas não relê o log a cada filtro
   const arqEstado = path.join(dir, 'estado.json')
   const arqIds = (g) => path.join(dir, `ids-${g}.bin`)
   const hash = (s, len) => crypto.createHash('sha256').update(est.sal).update('\u0000').update(s).digest('hex').slice(0, len)
 
-  function esquecer() { est = null; porN = new Map(); porChave = new Map(); ids = null }
+  function esquecer() { est = null; porN = new Map(); porChave = new Map(); ids = null; cacheInstantes = null }
 
   function carregar() {
     if (est) return
@@ -506,7 +510,40 @@ export function criarColetor({ claudeDir, dir, fs = fsReal, agora = () => Date.n
     return resumir([...porN.values()], est.agentes, q, agora())
   }
 
-  return { ler, resumo, carregar, esquecer, primeiraCarga: () => !!est?.primeiraCarga, ultimaLeitura: () => est?.ultimaLeitura ?? null }
+  // Instantes por grupo, dos registros de 48 bytes. Só leitura: não toca est nem ids (o registro posterior da mesma chave substitui).
+  function instantes() {
+    const porGrupo = new Map()
+    const juntar = (buf, o) => {
+      const n = buf.readUInt32LE(o + 12)
+      if (!porN.has(n)) return
+      let l = porGrupo.get(n)
+      if (!l) porGrupo.set(n, l = [])
+      l.push(buf.readDoubleLE(o + 16))
+    }
+    if (ids) { // leitura em curso: a memória está à frente do disco, como o agregado
+      for (let j = 0; j < ids.n; j++) juntar(ids.buf, j * REGISTRO)
+      return porGrupo
+    }
+    const chave = `${est.geracao}:${est.bytesIds}:${est.ultimaLeitura}`
+    if (cacheInstantes?.chave === chave) return cacheInstantes.porGrupo
+    let log = Buffer.alloc(0)
+    try { log = fs.readFileSync(arqIds(est.geracao)) } catch {}
+    const ultimos = new Map()
+    for (let o = 0; o + REGISTRO <= Math.min(log.length, est.bytesIds); o += REGISTRO) ultimos.set(log.toString('latin1', o, o + 12), o)
+    for (const o of ultimos.values()) juntar(log, o)
+    cacheInstantes = { chave, porGrupo }
+    return porGrupo
+  }
+
+  // O id do projeto é calculado aqui porque o sal só existe aqui; o caminho não vai para a resposta nem para o disco.
+  function tarefas(q = {}, contexto = {}) {
+    if (!temConsentimento(dir, fs)) return montarTarefas(new Map(), [], {}, {}, q, agora())
+    carregar()
+    const quadros = (contexto.quadros || []).map(({ caminhos, ...quadro }) => ({ ...quadro, projetos: caminhos.map((c) => caminhoDoProjeto(c, casa)).filter(Boolean).map((p) => hash(p.chave, 16)) }))
+    return montarTarefas(instantes(), [...porN.values()], est.agentes, { ...contexto, quadros }, q, agora())
+  }
+
+  return { ler, resumo, tarefas, carregar, esquecer, primeiraCarga: () => !!est?.primeiraCarga, ultimaLeitura: () => est?.ultimaLeitura ?? null }
 }
 
 // ---------- resumo (período, filtro por projeto e agrupamento, com teto de linhas) ----------
@@ -538,6 +575,118 @@ export function resumir(grupos, agentes, { de = null, ate = null, projeto = null
   return { por: dims, totais, projetos: [...projetos].map(([id, nome]) => ({ id, nome })), linhas: todas.slice(0, teto), totalLinhas: todas.length, cortado: todas.length > teto }
 }
 
+// ---------- tarefas (#489): atribuição, papéis e tempos calculados na consulta; nada disto é gravado ----------
+const ehGestao = (tipo) => !!tipo && TIPOS_DE_GESTAO.has(tipo.toLowerCase().split(':').pop().replace(/^office-/, ''))
+const proprio = (o, k) => (o && Object.hasOwn(o, k) ? o[k] : null)
+const NUMEROS = ['respostas', ...CAMPOS_TOKENS]
+const semTokens = () => Object.fromEntries(NUMEROS.map((c) => [c, 0]))
+const somarEm = (destino, v) => { for (const c of NUMEROS) destino[c] += v[c] }
+function somarConsumo(mapa, v) {
+  const k = JSON.stringify([v.papel, v.modelo, v.speed, v.acima100k])
+  let c = mapa.get(k)
+  if (!c) mapa.set(k, c = { papel: v.papel, modelo: v.modelo, speed: v.speed, acima100k: v.acima100k, ...semTokens() })
+  somarEm(c, v)
+}
+// Projeto -> quadro conhecido. Duas chaves do escritório no mesmo projeto se somam; o quadro com GitHub Project vence.
+function quadrosPorProjeto(quadros = []) {
+  const mapa = new Map()
+  for (const q of [...quadros].sort((a, b) => Number(b.github) - Number(a.github))) {
+    for (const id of new Set(q.projetos)) {
+      let p = mapa.get(id)
+      if (!p) mapa.set(id, p = { github: false, cards: new Map(), vinculos: new Map() })
+      p.github ||= q.github
+      for (const c of q.cards) if (!p.cards.has(c.numero)) p.cards.set(c.numero, c)
+      for (const [sid, n] of Object.entries(q.vinculos)) if (!p.vinculos.has(sid)) p.vinculos.set(sid, n)
+    }
+  }
+  return mapa
+}
+function tarefaDoGrupo(g, ag, quadro, papelSessao, titulos) {
+  let daBranch = g.cardBranch
+  if (daBranch === null) { const n = branchCardNumber(g.branch); if (n !== null && quadro?.cards.has(n)) daBranch = n }
+  const daDescricao = g.sub ? (ag?.cardDescricao ?? g.cardDescricao) : null
+  const base = { projetoId: g.projetoId, card: null, titulo: null, branch: null, sessao: null, estado: null }
+  const nova = (tipo, sufixo, extra) => ({ id: `${g.projetoId || '-'}:${sufixo}`, tipo, ...base, ...extra })
+  if (daBranch !== null && daDescricao !== null && daBranch !== daDescricao) return nova('nao-atribuido', 'nao-atribuido')
+  const card = daBranch ?? daDescricao ?? quadro?.vinculos.get(g.sessao) ?? null
+  if (card !== null) {
+    const c = quadro?.cards.get(card)
+    return nova('card', `card:${card}`, { card, titulo: c?.titulo ?? null, estado: c?.coluna ?? null })
+  }
+  if (papelSessao || (g.sub && ehGestao(ag?.tipo))) return nova('gestao', 'gestao')
+  if (quadro?.github) return nova('nao-atribuido', 'nao-atribuido')
+  if (g.branch && g.branch !== 'HEAD') return nova('branch', `branch:${g.branch}`, { branch: g.branch })
+  return nova('sessao', `sessao:${g.sessao}`, { sessao: g.sessao, titulo: proprio(titulos, g.sessao) })
+}
+function tempoAtivo(instantes) {
+  instantes.sort((a, b) => a - b)
+  let total = 0
+  for (let i = 1; i < instantes.length; i++) if (instantes[i] - instantes[i - 1] <= PAUSA_MAX_MS) total += instantes[i] - instantes[i - 1]
+  return total
+}
+
+// Teto de linhas de uma resposta; a rota de tarefas usa o mesmo para cortar depois do custo (#490).
+export const tetoDeLinhas = (limite) => Math.min(TETO_LINHAS, Math.max(1, Math.floor(Number(limite)) || PADRAO_LINHAS))
+
+// registros: Map(número do grupo -> instantes). contexto: { quadros: [{ projetos, github, cards, vinculos }], papeis, titulos }.
+export function montarTarefas(registros, grupos, agentes, contexto = {}, { de = null, ate = null, projeto = null, papel = null, modelo = null, card = null, estado = null, tarefa = null, limite = PADRAO_LINHAS } = {}, agora = Date.now()) {
+  const piso = diaLocal(corte(agora))
+  const porProjeto = quadrosPorProjeto(contexto.quadros)
+  const tarefas = new Map(), totais = semTokens(), dias = new Map() // #491: consumo por dia, com os mesmos filtros e sem o corte
+  const opcoes = { projetos: new Map(), papeis: new Set(), modelos: new Set(), cards: new Map(), estados: new Set() }
+  const escolhido = (filtro, nulo, valor) => filtro === null || (filtro === nulo ? valor === null : valor === filtro)
+  for (const g of grupos) {
+    if (g.dia < piso || (de && g.dia < de) || (ate && g.dia > ate)) continue
+    const ag = g.sub ? agentes[`${g.sessao}|${g.agente}`] : null
+    const papelSessao = proprio(contexto.papeis, g.sessao)
+    const t = tarefaDoGrupo(g, ag, porProjeto.get(g.projetoId), papelSessao, contexto.titulos)
+    const seuPapel = g.sub ? (ag?.tipo ?? null) : (papelSessao ?? 'principal')
+    if (g.projetoId) opcoes.projetos.set(g.projetoId, g.projeto)
+    opcoes.papeis.add(seuPapel); opcoes.modelos.add(g.modelo); opcoes.estados.add(t.estado)
+    if (t.card !== null) opcoes.cards.set(t.id, { projetoId: t.projetoId, card: t.card, titulo: t.titulo })
+    if ((projeto && g.projetoId !== projeto) || !escolhido(papel, 'sem-papel', seuPapel) || !escolhido(modelo, 'sem-modelo', g.modelo) || !escolhido(estado, 'sem-estado', t.estado)) continue
+    if (card !== null && !(card === 'gestao' || card === 'nao-atribuido' ? t.tipo === card : t.card === Number(card))) continue
+    if (tarefa !== null && t.id !== tarefa) continue // #491: só igualdade
+    let a = tarefas.get(t.id)
+    if (!a) tarefas.set(t.id, a = { ...t, projeto: null, papeis: new Set(), modelos: new Set(), sessoes: new Set(), agentes: new Set(), ...semTokens(), consumo: new Map(), primeiro: g.primeiro, ultimo: g.ultimo, instantes: [] })
+    a.projeto ??= g.projeto
+    a.papeis.add(seuPapel); a.modelos.add(g.modelo); a.sessoes.add(g.sessao); a.agentes.add(`${g.sessao}|${g.agente}|${g.sub}`)
+    somarEm(a, g); somarEm(totais, g)
+    somarConsumo(a.consumo, { ...g, papel: seuPapel })
+    let d = dias.get(g.dia)
+    if (!d) dias.set(g.dia, d = new Map())
+    somarConsumo(d, { ...g, papel: seuPapel })
+    if (g.primeiro < a.primeiro) a.primeiro = g.primeiro
+    if (g.ultimo > a.ultimo) a.ultimo = g.ultimo
+    for (const ts of registros.get(g.n) || []) a.instantes.push(ts)
+  }
+  const parte = () => ({ n: 0, comAtivo: 0, ativoMs: 0, comCorrido: 0, corridoMs: 0, ...semTokens(), consumo: new Map() })
+  const resumo = { tarefas: parte(), gestao: parte(), naoAtribuido: parte() }
+  const todas = [...tarefas.values()].map(({ instantes, sessoes, agentes: quem, papeis, modelos, consumo, ...t }) => {
+    const completos = instantes.length >= t.respostas
+    const ativo = completos ? tempoAtivo(instantes) : null // também ordena os instantes
+    // os do grupo ficam velhos quando uma resposta passa a outra sessão: com todos os instantes, valem eles
+    if (completos && instantes.length) { t.primeiro = new Date(instantes[0]).toISOString(); t.ultimo = new Date(instantes[instantes.length - 1]).toISOString() }
+    const ativoMs = t.respostas < 2 ? null : ativo
+    const corridoMs = t.respostas < 2 ? null : Date.parse(t.ultimo) - Date.parse(t.primeiro)
+    const r = resumo[t.tipo === 'gestao' ? 'gestao' : t.tipo === 'nao-atribuido' ? 'naoAtribuido' : 'tarefas']
+    r.n++
+    if (ativoMs !== null) { r.comAtivo++; r.ativoMs += ativoMs }
+    if (corridoMs !== null) { r.comCorrido++; r.corridoMs += corridoMs }
+    somarEm(r, t)
+    for (const c of consumo.values()) somarConsumo(r.consumo, c)
+    return { ...t, papeis: [...papeis], modelos: [...modelos], sessoes: sessoes.size, agentes: quem.size, consumo: [...consumo.values()], corridoMs, ativoMs }
+  }).sort((a, b) => (a.ultimo < b.ultimo ? 1 : a.ultimo > b.ultimo ? -1 : b.saida - a.saida))
+  for (const r of Object.values(resumo)) r.consumo = [...r.consumo.values()]
+  const teto = limite === Infinity ? limite : tetoDeLinhas(limite) // Infinity: a rota corta depois do custo
+  return {
+    de, ate, tarefas: todas.slice(0, teto), totais, resumo,
+    dias: [...dias].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([dia, consumo]) => ({ dia, consumo: [...consumo.values()] })),
+    opcoes: { projetos: [...opcoes.projetos].map(([id, nome]) => ({ id, nome })), papeis: [...opcoes.papeis], modelos: [...opcoes.modelos], cards: [...opcoes.cards.values()], estados: [...opcoes.estados] },
+    totalTarefas: todas.length, cortado: todas.length > teto,
+  }
+}
+
 // ---------- controle na thread principal: nada pesado aqui ----------
 export function criarUso({ dados, claudeDir, casa, intervaloMs = 180000 }) {
   const dir = pastaUso(dados)
@@ -565,7 +714,7 @@ export function criarUso({ dados, claudeDir, casa, intervaloMs = 180000 }) {
       if ('primeiraCarga' in m) { primeiraCarga = m.primeiraCarga; ultimaLeitura = m.ultimaLeitura }
       if (m.progresso) progresso = m.progresso
       if (m.tipo === 'fim') { lendo = false; falha = m.falha || null; ultimoFim = Date.now() }
-      if (m.tipo === 'resumo') { pedidos.get(m.id)?.(m.r); pedidos.delete(m.id) }
+      if (m.tipo === 'resumo' || m.tipo === 'tarefas') { pedidos.get(m.id)?.(m.r); pedidos.delete(m.id) }
     })
     w.on('error', () => caiu(w)) // o detalhe do erro não vai a log nem à rota
     w.on('exit', () => caiu(w))
@@ -578,6 +727,18 @@ export function criarUso({ dados, claudeDir, casa, intervaloMs = 180000 }) {
     if (!w) return
     lendo = true
     w.postMessage({ tipo: 'ler' })
+  }
+
+  // Consulta no worker, com prazo de 10 s (null); sem consentimento, a resposta vazia sai daqui, no mesmo formato.
+  function consultar(tipo, vazio, dados) {
+    const w = consentido && !apagando ? garantirWorker() : null
+    if (!w) return Promise.resolve(vazio())
+    return new Promise((res) => {
+      const id = ++seq
+      const t = setTimeout(() => { pedidos.delete(id); res(null) }, 10000)
+      pedidos.set(id, (r) => { clearTimeout(t); res(r) })
+      w.postMessage({ tipo, id, ...dados })
+    })
   }
 
   return {
@@ -615,16 +776,8 @@ export function criarUso({ dados, claudeDir, casa, intervaloMs = 180000 }) {
     estado() {
       return { consentido, lendo, parcial: consentido && !primeiraCarga, progresso, ultimaLeitura, falha, inventario: INVENTARIO }
     },
-    resumo(q) {
-      const w = consentido && !apagando ? garantirWorker() : null
-      if (!w) return Promise.resolve(resumir([], {}, q))
-      return new Promise((res) => {
-        const id = ++seq
-        const t = setTimeout(() => { pedidos.delete(id); res(null) }, 10000)
-        pedidos.set(id, (r) => { clearTimeout(t); res(r) })
-        w.postMessage({ tipo: 'resumo', id, q })
-      })
-    },
+    resumo: (q) => consultar('resumo', () => resumir([], {}, q), { q }),
+    tarefas: (q, contexto) => consultar('tarefas', () => montarTarefas(new Map(), [], {}, {}, q), { q, contexto }),
   }
 }
 
@@ -647,10 +800,10 @@ if (!isMainThread && workerData?.escUso) {
   })
   try { if (temConsentimento(workerData.dir)) { coletor.carregar(); parentPort.postMessage({ tipo: 'carregado', ...situacao() }) } } catch {}
   parentPort.on('message', async (m) => {
-    if (m.tipo === 'resumo') {
+    if (m.tipo === 'resumo' || m.tipo === 'tarefas') {
       let r = null
-      try { r = coletor.resumo(m.q) } catch {}
-      return parentPort.postMessage({ tipo: 'resumo', id: m.id, r })
+      try { r = m.tipo === 'resumo' ? coletor.resumo(m.q) : coletor.tarefas(m.q, m.contexto) } catch {}
+      return parentPort.postMessage({ tipo: m.tipo, id: m.id, r })
     }
     if (m.tipo !== 'ler') return
     try {

@@ -41,7 +41,7 @@ export type QuestionState = { status: 'pending' | 'answered'; answeredBy: 'offic
 // ou `maxMs` acabar. Devolve as respostas só quando quem respondeu foi o escritório.
 export async function pollOffice(
   get: () => Promise<QuestionState | null>,
-  opts: { stop: () => boolean; maxMs?: number; pauseMs?: number; paceByElapsed?: boolean; now?: () => number; sleep: (ms: number) => Promise<void> },
+  opts: { stop: () => boolean; maxMs?: number; pauseMs?: number; paceByElapsed?: boolean; tolerante?: boolean; now?: () => number; sleep: (ms: number) => Promise<void> },
 ): Promise<Record<string, string> | null> {
   const now = opts.now ?? Date.now
   const sleep = opts.sleep
@@ -54,13 +54,15 @@ export async function pollOffice(
       q = await get()
       errors = 0
     } catch {
-      if (++errors >= 5) return null
+      // V1-204 (#549): `tolerante` (perguntas e decisões) atravessa a queda do servidor até o prazo, ou enquanto o diálogo estiver aberto
+      if (++errors >= 5 && !opts.tolerante) return null
     }
     if (q && q.status === 'answered') return q.answeredBy === 'office' ? q.answers : null
     // `paceByElapsed` (#103): o long-poll do servidor já segurou a consulta; só dorme o que faltar da pausa.
     // O `$.clock.sleep` gasta o orçamento do hook (10 s) e o `$.http.fetch` não, então 120 s de espera exigem isto.
     const pause = opts.pauseMs ?? 700
-    const wait = opts.paceByElapsed ? Math.max(0, pause - (now() - t0)) : pause
+    const espera = opts.tolerante && errors ? Math.min(5000, pause * 2 ** Math.min(errors, 6)) : pause // durante os erros, pausa maior
+    const wait = opts.paceByElapsed ? Math.max(0, espera - (now() - t0)) : espera
     if (wait > 0) await sleep(wait)
   }
   return null
@@ -822,6 +824,9 @@ export const PROPOR_PRAZO_MAX_S = 1200
 export const PROPOR_PROMPT_MAX = 500
 export const PROPOR_MODELOS = ['fable', 'opus', 'sonnet', 'haiku'] as const
 export const PROPOR_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
+// V1-214 (#561): papel com que a sessão nasce; ausente = LT. `manager` nunca é aceito aqui.
+export const PROPOR_PAPEIS = ['po', 'lt'] as const
+export const LINHA_PAPEL_PO = '[escritorio:papel=po]'
 const PROPOR_NOME_RE = /^[\p{L}\p{N}._][\p{L}\p{N} ._-]{0,59}$/u
 const PROPOR_PROJETO_RE = /^[a-zA-Z0-9._-]{1,120}$/
 
@@ -832,6 +837,7 @@ export const proporSchema = (): Record<string, unknown> => ({
     prompt: { type: 'string', maxLength: PROPOR_PROMPT_MAX, description: tr('Prompt inicial da sessão nova: uma linha só, até {max} caracteres, sem aspas duplas nem %, sem começar por "-". O usuário o lê inteiro antes de decidir.', { max: PROPOR_PROMPT_MAX }) },
     modelo: { type: 'string', enum: [...PROPOR_MODELOS], description: tr('Modelo da sessão (opcional; vazio = padrão do Claude).') },
     effort: { type: 'string', enum: [...PROPOR_EFFORTS], description: tr('Effort da sessão (opcional; vazio = padrão do Claude).') },
+    papel: { type: 'string', enum: [...PROPOR_PAPEIS], description: tr('Papel com que a sessão nasce no escritório: po (Product Owner) ou lt (Líder Técnico). Opcional; vazio = LT.') },
     projeto: { type: 'string', description: tr('Chave do projeto onde abrir (opcional; padrão: o projeto desta sessão). A pasta vem do servidor; não se informa caminho.') },
     contexto: { type: 'string', maxLength: 1000, description: tr('Por que propor esta sessão (opcional).') },
     prazoSegundos: { type: 'number', description: tr('Quanto esperar pelo clique, em segundos (padrão {padrao}, máximo {maximo}). Vencido, a proposta fecha e a ferramenta devolve "sem resposta".', { padrao: PROPOR_PRAZO_PADRAO_S, maximo: PROPOR_PRAZO_MAX_S }) },
@@ -842,7 +848,7 @@ export const proporSchema = (): Record<string, unknown> => ({
 export const proporDescricao = (): string =>
   tr('PROPÕE ao usuário abrir uma sessão nova do Claude (por exemplo, um LT) e ESPERA o desfecho. A proposta aparece no Escritório de Agentes com nome, pasta, modelo, effort e o prompt inteiro; só o clique do usuário em "Iniciar sessão" a abre (não há confirmação no chat). Devolve: lançada (com o sessionId), descartada, levada ao app ou sem resposta. Só funciona no Windows.')
 
-export type Proposta = { nome: string; prompt: string; modelo: string; effort: string; projeto: string; contexto: string; prazoMs: number }
+export type Proposta = { nome: string; prompt: string; modelo: string; effort: string; papel: string; projeto: string; contexto: string; prazoMs: number }
 
 const temControle = (s: string): boolean => [...s].some(c => { const n = c.codePointAt(0) ?? 0; return n < 32 || n === 127 || (n >= 0x80 && n <= 0x9f) || n === 0x2028 || n === 0x2029 })
 
@@ -864,11 +870,13 @@ export function parseProposta(input: unknown): Proposta | { erro: string } {
   if (modelo === null) return { erro: tr('"modelo" inválido: use {lista} ou deixe em branco.', { lista: PROPOR_MODELOS.join(', ') }) }
   const effort = escolha(i.effort, PROPOR_EFFORTS)
   if (effort === null) return { erro: tr('"effort" inválido: use {lista} ou deixe em branco.', { lista: PROPOR_EFFORTS.join(', ') }) }
+  const papel = escolha(i.papel, PROPOR_PAPEIS)
+  if (papel === null) return { erro: tr('"papel" inválido: use {lista} ou deixe em branco.', { lista: PROPOR_PAPEIS.join(', ') }) }
   const projeto = texto(i.projeto)
   if (projeto && !PROPOR_PROJETO_RE.test(projeto)) return { erro: tr('"projeto" inválido: informe a chave de um projeto conhecido pelo escritório.') }
   const n = typeof i.prazoSegundos === 'number' && Number.isFinite(i.prazoSegundos) ? i.prazoSegundos : PROPOR_PRAZO_PADRAO_S
   const prazoS = Math.min(PROPOR_PRAZO_MAX_S, Math.max(PROPOR_PRAZO_MIN_S, n))
-  return { nome, prompt, modelo, effort, projeto, contexto: texto(i.contexto).slice(0, 1000), prazoMs: Math.round(prazoS * 1000) }
+  return { nome, prompt, modelo, effort, papel, projeto, contexto: texto(i.contexto).slice(0, 1000), prazoMs: Math.round(prazoS * 1000) }
 }
 
 export type EstadoProposta = { status?: string; answers?: Record<string, string> | null; proposal?: { desktop?: string | null; sessionId?: string | null } | null }
@@ -912,14 +920,14 @@ export const enfileirarSchema = (): Record<string, unknown> => {
 export const enfileirarDescricao = (): string =>
   tr('GRAVA um pedido de sessão nova na fila do Escritório de Agentes e volta na hora (não espera). O pedido aparece no escritório e só é aberto, com start_session, quando o usuário mandar a próxima mensagem no app do Claude. Funciona em qualquer sistema. Use quando a ProporSessao não estiver disponível (macOS/Linux) ou como contingência. Não abra a sessão por outro meio.')
 
-export type ItemFila = { id: string; name: string; prompt: string; model: string; effort: string; folder: string }
+export type ItemFila = { id: string; name: string; prompt: string; model: string; effort: string; folder: string; papel?: string }
 
 // Itens devolvidos pelo claim; o que vier malformado é ignorado.
 export function parseItensFila(json: unknown): ItemFila[] {
   const l = (json as { items?: unknown } | null)?.items
   if (!Array.isArray(l)) return []
   const s = (v: unknown): string => (typeof v === 'string' ? v : '')
-  return l.map((x: any) => ({ id: s(x?.id), name: s(x?.name), prompt: s(x?.prompt), model: s(x?.model), effort: s(x?.effort), folder: s(x?.folder) })).filter(x => /^[A-Za-z0-9]{1,60}$/.test(x.id) && x.name && x.prompt)
+  return l.map((x: any) => ({ id: s(x?.id), name: s(x?.name), prompt: s(x?.prompt), model: s(x?.model), effort: s(x?.effort), folder: s(x?.folder), ...(x?.papel === 'po' || x?.papel === 'lt' ? { papel: String(x.papel) } : {}) })).filter(x => /^[A-Za-z0-9]{1,60}$/.test(x.id) && x.name && x.prompt)
 }
 
 export const linhaFila = (id: string): string => `[escritorio:fila=${id}]`
@@ -937,6 +945,7 @@ export function secaoFila(items: readonly ItemFila[]): string {
       tr('Modelo: {modelo} · Effort: {effort}', { modelo: x.model || padrao, effort: x.effort || padrao }),
       tr('Prompt (copie tal qual):'),
       x.prompt,
+      ...(x.papel === 'po' ? [tr('Linha a acrescentar ao fim do brief: {linha}', { linha: LINHA_PAPEL_PO })] : []),
       tr('Linha a acrescentar ao fim do brief: {linha}', { linha: linhaFila(x.id) }),
     ]),
   ].join('\n')
@@ -955,11 +964,14 @@ export function marcadorFila(input: unknown): string {
   }
   return ''
 }
-// Casa o start_session com um pedido do turno: pela linha do marcador ou, na falta dela, pelo prompt idêntico.
+// Alguma linha isolada com a marca de PO em qualquer texto da entrada (V1-214, #561).
+export const temMarcaPo = (input: unknown): boolean => textosDe(input).some(t => parsePapelMarcador(t) === 'po')
+
+// Casa o start_session com um pedido do turno: pela linha do marcador ou, na falta dela, pelo prompt idêntico (sem as linhas de marca).
 export function casarPedido<T extends ItemFila>(input: unknown, items: readonly T[]): T | null {
   const id = marcadorFila(input)
   if (id) return items.find(x => x.id === id) ?? null
-  const textos = textosDe(input).map(t => t.trim())
+  const textos = textosDe(input).map(t => t.split(/\r?\n/).filter(l => !/^\s*\[escritorio:(papel=po|fila=[A-Za-z0-9]{1,60})\]\s*$/i.test(l)).join('\n').trim())
   return items.find(x => textos.includes(x.prompt)) ?? null
 }
 
@@ -1061,7 +1073,7 @@ export function parseCommandInstruction(text: string): CommandInstruction | null
 }
 
 export const MODEL_ARGS_MAX = 100
-const MODEL_FAMILIES = ['opus', 'sonnet', 'haiku']
+const MODEL_FAMILIES = ['opus', 'sonnet', 'haiku', 'fable']
 
 // O modelo lido equivale ao pedido? 'sonnet' contra 'claude-sonnet-5-5'. `null` = incerto.
 export function sameModel(want: string, got: string): boolean | null {
@@ -1635,8 +1647,9 @@ export function manualGerente(projeto: string, sessionId = ''): string {
     '',
     tr('## Como abrir um PO (Product Owner)'),
     tr('- Todo pedido novo do usuário (feature, bug ou ajuste) vai para um **PO**, aberto como **sub-sessão** (`start_session`, não sub-agente), com o título "PO: <assunto>". O PO investiga e cria o card; você não escreve o card.'),
-    tr('- O brief do PO **precisa conter**, numa linha só dela (em qualquer posição do brief), exatamente: `[escritorio:papel=po]`. O escritório lê essa linha no primeiro prompt da sessão e a mostra como PO (selo, cor, crachá e mesa próprios), não como LT. Citada no meio de uma frase ou em prompts seguintes, ela é ignorada.'),
-    tr('- Depois de aberta, o usuário também pode marcar a sessão como PO com `/escritorio po` ou pelo botão "Marcar como PO" no painel do escritório. Pela `ProporSessao` ou pela fila, use o nome "PO - <assunto>" (elas não aceitam dois-pontos) e peça ao usuário essa marcação: o prompt de uma linha só não leva o marcador.'),
+    tr('- Pela `ProporSessao` ou pela `EnfileirarSessao`, informe `papel: po` (use o nome "PO - <assunto>", elas não aceitam dois-pontos): a sessão já nasce PO.'),
+    tr('- No `start_session`, que não tem o parâmetro, o brief do PO **precisa conter**, numa linha só dela (em qualquer posição do brief), exatamente: `[escritorio:papel=po]`. O escritório lê essa linha no primeiro prompt da sessão e a mostra como PO (selo, cor, crachá e mesa próprios), não como LT. Citada no meio de uma frase ou em prompts seguintes, ela é ignorada.'),
+    tr('- Numa sessão aberta por fora (ou se o escritório avisar que ela entrou como LT), o usuário pode marcá-la como PO com `/escritorio po` ou pelo botão "Marcar como PO" no painel.'),
     '',
     tr('## Nome e desligar o papel'),
     tr('- Se existir a ferramenta do app para renomear a sessão (`set_session_title`), renomeie esta sessão para "Gerente de Projeto · {nome}".', { nome }),
@@ -2327,4 +2340,28 @@ export function limparCota(rateLimits: unknown): JanelaCota[] {
     out.push({ kind, percent: Math.round(p * 10) / 10, resetsAt: Number.isFinite(t) ? new Date(t).toISOString() : null })
   }
   return out
+}
+
+// V1-203 (#548): a caixa do app é uma chamada de AskUserQuestion. A nossa (feita por `$.agent.call`) não volta ao escritório.
+export const PLUGIN_NOME = 'escritorio-agentes'
+export const ehCaixaNossa = (tool: string, origem: unknown): boolean => tool === 'AskUserQuestion' && origem === PLUGIN_NOME
+
+// A resposta da caixa, igual à do `$.ui.ask` (rótulo ou texto livre). `null` se não houve resposta (cortada, recusada ou com erro).
+export function respostaDaCaixa(r: unknown, pergunta: string): string | null {
+  const x = r as { deny?: unknown; isError?: unknown } | null | undefined
+  if (!x || x.deny !== undefined || x.isError === true) return null
+  const a = nativeAnswers(x)
+  if (!a) return null
+  return a[pergunta] ?? Object.values(a)[0] ?? null
+}
+
+const caber = (s: string, n = 200): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
+// `resposta` null: o prazo venceu.
+export function textoJaRespondida(pergunta: string, resposta: string | null): string {
+  return resposta === null
+    ? tr('O prazo desta pergunta acabou: {pergunta}', { pergunta: caber(pergunta) })
+    : tr('Já respondida no escritório: {pergunta} Resposta: {resposta}', { pergunta: caber(pergunta), resposta: caber(resposta) })
+}
+export function textoRespostaTardia(pergunta: string, resposta: string | null): string {
+  return resposta === null ? textoJaRespondida(pergunta, null) : tr('Esta pergunta já tinha sido respondida. Valeu a primeira resposta: {resposta}', { resposta: caber(resposta) })
 }

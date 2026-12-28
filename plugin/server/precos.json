@@ -1,0 +1,30 @@
+{
+  "data": "2026-12-27",
+  "fonte": "https://platform.claude.com/docs/en/about-claude/pricing",
+  "unidade": "US$ por milhão de tokens",
+  "modelos": {
+    "claude-fable-5-2": { "entrada": 8, "saida": 40, "cacheLeitura": 0.2, "escrita5m": 10, "escrita1h": 16, "fast": { "entrada": 16, "saida": 80, "cacheLeitura": 0.4, "escrita5m": 20, "escrita1h": 32 } },
+    "claude-mythos-5-2": { "entrada": 8, "saida": 40, "cacheLeitura": 0.2, "escrita5m": 10, "escrita1h": 16, "fast": { "entrada": 16, "saida": 80, "cacheLeitura": 0.4, "escrita5m": 20, "escrita1h": 32 } },
+    "claude-fable-5-1": { "entrada": 10, "saida": 50, "cacheLeitura": 0.25, "escrita5m": 12.5, "escrita1h": 20 },
+    "claude-mythos-5-1": { "entrada": 10, "saida": 50, "cacheLeitura": 0.25, "escrita5m": 12.5, "escrita1h": 20 },
+    "claude-fable-5": { "entrada": 10, "saida": 50, "cacheLeitura": 1, "escrita5m": 12.5, "escrita1h": 20 },
+    "claude-mythos-5": { "entrada": 10, "saida": 50, "cacheLeitura": 1, "escrita5m": 12.5, "escrita1h": 20 },
+    "claude-opus-5-6": { "entrada": 4, "saida": 20, "cacheLeitura": 0.2, "escrita5m": 5, "escrita1h": 8, "fast": { "entrada": 8, "saida": 40, "cacheLeitura": 0.4, "escrita5m": 10, "escrita1h": 16 } },
+    "claude-opus-5-5": { "entrada": 4, "saida": 20, "cacheLeitura": 0.2, "escrita5m": 5, "escrita1h": 8, "fast": { "entrada": 8, "saida": 40, "cacheLeitura": 0.4, "escrita5m": 10, "escrita1h": 16 } },
+    "claude-opus-5": { "entrada": 5, "saida": 25, "cacheLeitura": 0.5, "escrita5m": 6.25, "escrita1h": 10, "fast": { "entrada": 10, "saida": 50, "cacheLeitura": 1, "escrita5m": 12.5, "escrita1h": 20 } },
+    "claude-opus-4-8": { "entrada": 5, "saida": 25, "cacheLeitura": 0.5, "escrita5m": 6.25, "escrita1h": 10 },
+    "claude-opus-4-7": { "entrada": 5, "saida": 25, "cacheLeitura": 0.5, "escrita5m": 6.25, "escrita1h": 10 },
+    "claude-opus-4-6": { "entrada": 5, "saida": 25, "cacheLeitura": 0.5, "escrita5m": 6.25, "escrita1h": 10 },
+    "claude-opus-4-5": { "entrada": 5, "saida": 25, "cacheLeitura": 0.5, "escrita5m": 6.25, "escrita1h": 10 },
+    "claude-opus-4-1": { "entrada": 15, "saida": 75, "cacheLeitura": 1.5, "escrita5m": 18.75, "escrita1h": 30 },
+    "claude-opus-4": { "entrada": 15, "saida": 75, "cacheLeitura": 1.5, "escrita5m": 18.75, "escrita1h": 30 },
+    "claude-sonnet-5-6": { "entrada": 2, "saida": 10, "cacheLeitura": 0.1, "escrita5m": 2.5, "escrita1h": 4 },
+    "claude-sonnet-5-5": { "entrada": 2, "saida": 10, "cacheLeitura": 0.1, "escrita5m": 2.5, "escrita1h": 4 },
+    "claude-sonnet-5": { "entrada": 2, "saida": 10, "cacheLeitura": 0.2, "escrita5m": 2.5, "escrita1h": 4 },
+    "claude-sonnet-4-6": { "entrada": 3, "saida": 15, "cacheLeitura": 0.3, "escrita5m": 3.75, "escrita1h": 6 },
+    "claude-sonnet-4-5": { "entrada": 3, "saida": 15, "cacheLeitura": 0.3, "escrita5m": 3.75, "escrita1h": 6 },
+    "claude-sonnet-4": { "entrada": 3, "saida": 15, "cacheLeitura": 0.3, "escrita5m": 3.75, "escrita1h": 6 },
+    "claude-haiku-5-5": { "entrada": 0.1, "saida": 0.5, "cacheLeitura": 0.01, "escrita5m": 0.125, "escrita1h": 0.2, "acima100k": { "entrada": 0.5, "saida": 2.5, "cacheLeitura": 0.05, "escrita5m": 0.625, "escrita1h": 1 } },
+    "claude-haiku-4-5": { "entrada": 1, "saida": 5, "cacheLeitura": 0.1, "escrita5m": 1.25, "escrita1h": 2 }
+  }
+}

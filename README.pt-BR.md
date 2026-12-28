@@ -29,24 +29,32 @@ claude plugin marketplace add victorciurlini/3d-office-for-ai-agents
 claude plugin install escritorio-agentes@escritorio-agentes
 ```
 
-Para fixar uma versão, use a tag: `claude plugin marketplace add victorciurlini/3d-office-for-ai-agents#v1.3.1`.
+Para fixar uma versão, use a tag: `claude plugin marketplace add victorciurlini/3d-office-for-ai-agents#v1.4.0`. Uma instalação fixada fica nessa versão: as versões novas não chegam, mesmo que o escritório avise que há uma.
 
 Depois de instalar, abra uma sessão nova do Claude Code (ou rode `/reload-plugins`).
 
-## Atualização
+## Como receber versões novas
 
-**Pelo escritório.** No escritório ao vivo, o selo `v<versão>` mostra a versão em uso. Quando há uma versão mais nova, aparece "nova: X" e o botão **Atualizar**. O botão ↻ verifica de novo. O clique em Atualizar abre uma confirmação que mostra os comandos; nada roda antes de você confirmar.
+São quatro caminhos para receber uma versão nova, ou ficar sabendo dela.
 
-![Selo da versão em uso, aviso de versão nova e botão Atualizar no topo do escritório](imagens/07-atualizacao-pt.png)
+1. **O aviso do escritório.** No escritório ao vivo, o selo `v<versão>` mostra a versão em uso. Quando há uma versão mais nova, aparece "nova: X" e o botão **Atualizar**. O botão ↻ verifica de novo. O clique em Atualizar abre uma confirmação que mostra os comandos; nada roda antes de você confirmar.
 
-**Por comandos.**
+   ![Selo da versão em uso, aviso de versão nova e botão Atualizar no topo do escritório](imagens/07-atualizacao-pt.png)
 
-```bash
-claude plugin marketplace update escritorio-agentes
-claude plugin update escritorio-agentes@escritorio-agentes
-```
+2. **Atualização automática.** Ela vem desligada para este marketplace. Para ligar, rode `/plugin` no Claude Code, vá à aba **Marketplaces**, escolha `escritorio-agentes` e ative a atualização automática (auto-update). Daí em diante, o Claude Code atualiza o plugin alguns minutos depois de uma sessão começar. Para carregar a versão nova, rode `/reload-plugins` ou abra uma sessão nova.
 
-**Depois de atualizar** (pelo botão ou pelos comandos): reinicie o servidor do escritório (veja [Encerrar o servidor](#encerrar-o-servidor)) e rode `/reload-plugins` no Claude Code, ou abra uma sessão nova. Sem reiniciar, o servidor antigo continua no ar.
+3. **À mão.** Num terminal:
+
+   ```bash
+   claude plugin marketplace update escritorio-agentes
+   claude plugin update escritorio-agentes@escritorio-agentes
+   ```
+
+   Depois, rode `/reload-plugins` no Claude Code, ou abra uma sessão nova.
+
+4. **Aviso de release pelo GitHub.** Com uma conta no GitHub, abra [o repositório](https://github.com/victorciurlini/3d-office-for-ai-agents) e escolha **Watch > Custom > Releases**. O GitHub passa a avisar você de cada release; ele não atualiza nada.
+
+**Depois de qualquer atualização, inclusive a automática,** reinicie o servidor do escritório (veja [Encerrar o servidor](#encerrar-o-servidor)). Sem reiniciar, o servidor antigo continua no ar.
 
 ## Primeiro uso
 
@@ -111,14 +119,15 @@ Abrir sessão só funciona quando o pedido é **digitado no próprio app do Clau
 
 - **Computador do agente:** clique na mesa do agente, ou abra **Computadores** na barra do topo (atalho **C**) e escolha um da lista, para ler os pedidos, as respostas e as ferramentas daquele agente, atualizados ao vivo. É um resumo do que o escritório recebe, não a tela do app do Claude.
 - **Painel do Gerente de Projeto:** o clique no monitor da mesa do Gerente mostra a equipe, o que espera por você, os cards em andamento e em revisão e o contexto de cada sessão.
-- **Cota do Claude:** um gráfico na sala de vidro mostra o uso das 5 horas e da semana, um anel para cada. A cor muda com o uso, e um símbolo aparece em atenção e em crítico. Clique para ver quando renovam. Até chegar a primeira leitura, aparece **Indisponível**.
+- **Cota do Claude:** um gráfico na sala de vidro mostra o uso das 5 horas e da semana, uma barra para cada, com o limite marcado no fim. A cor muda com o uso, e um símbolo aparece em atenção e em crítico. Clique para ver quando renovam ou para trocar por anéis. Até chegar a primeira leitura, aparece **Indisponível**.
+- **Custos:** o botão **Custos** da barra do topo (atalho **U**) mostra o custo estimado, os tokens e o tempo ativo por tarefa, papel e modelo, com filtros e gráficos. Um quadro na parede da sala de vidro resume os últimos 7 dias. Vem desligado até você permitir: aí o escritório lê os transcripts do Claude Code neste computador e guarda só números e identificadores, nunca o texto das conversas. O custo é uma estimativa pelo preço de tabela da API, não o que você paga na assinatura. Detalhes em [PRIVACIDADE.md](PRIVACIDADE.md).
 - **Nomes:** use **Renomear** no painel do agente para dar o seu nome a uma sessão ou sub-agente.
 
 ### Deixar do seu jeito
 
 No escritório ao vivo:
 
-- **Aparência:** o botão **Aparência** (ícone de camiseta), no cabeçalho do painel do agente, muda cores, cabelo e acessório, só para aquela sessão ou para todo agente do mesmo perfil. No Elenco, o guarda-roupa define a aparência padrão de cada perfil ou papel.
+- **Aparência:** o botão **Aparência** (ícone de camiseta), no cabeçalho do painel do agente, muda cores, cabelo, barba e acessório, só para aquela sessão ou para todo agente do mesmo perfil. No Elenco, o guarda-roupa define a aparência padrão de cada perfil ou papel.
 - **Papéis e ilhas:** crie os seus papéis no Elenco (até 12). Um papel pode ter uma ilha de mesas própria (cabem 4), que também se cria e apaga no modo edição.
 
 ![Editor de aparência: prévia grande do personagem ao lado das opções de cores, cabelo e acessório](imagens/08-aparencia-pt.png)
@@ -301,7 +310,7 @@ Siga a ordem: o servidor precisa parar **antes** do uninstall, porque ele contin
    claude plugin marketplace remove escritorio-agentes
    ```
 
-3. **Apague a pasta de dados `~/.escritorio-agentes/`.** Ela guarda o `token` de acesso ao servidor local, o `cwds.json` (as pastas de trabalho lembradas), os papéis (quem é o Gerente de Projeto), os vínculos com Projects do GitHub, o cache do Kanban de cada projeto (títulos, descrições e responsáveis dos cards), os seus papéis, as aparências e os nomes dos personagens, os pedidos de sessão na fila (com o prompt inteiro) e, se existirem, cópias de segurança. Nada ali expira sozinho. Detalhes em [PRIVACIDADE.md](PRIVACIDADE.md).
+3. **Apague a pasta de dados `~/.escritorio-agentes/`.** Ela guarda o `token` de acesso ao servidor local, o `cwds.json` (as pastas de trabalho lembradas), os papéis (quem é o Gerente de Projeto), os vínculos com Projects do GitHub, o cache do Kanban de cada projeto (títulos, descrições e responsáveis dos cards), os seus papéis, as aparências e os nomes dos personagens, os pedidos de sessão na fila (com o prompt inteiro), o histórico de uso de tokens (só se você permitiu) e, se existirem, cópias de segurança. Só o histórico de uso expira sozinho, depois de 12 meses. Detalhes em [PRIVACIDADE.md](PRIVACIDADE.md).
 
    PowerShell (Windows):
 

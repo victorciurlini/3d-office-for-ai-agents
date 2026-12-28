@@ -12,6 +12,8 @@ A pasta é `~/.escritorio-agentes/` (ou a que a variável `ESCRITORIO_DIR` indic
 |---|---|
 | `token` | O token de acesso ao servidor local (64 caracteres hexadecimais, gerado na primeira execução). Quem o tem comanda as suas sessões, então não o compartilhe. |
 | `roles.json` | Qual sessão é o Gerente de Projeto de cada projeto (chave do projeto e id da sessão). |
+| `pending-questions.json` | As perguntas e decisões ainda sem resposta (perguntas, decisões e "esperando o usuário"), **com o texto da pergunta, as opções e o contexto**, para voltarem se o servidor reiniciar. Sem os arquivos anexados. No máximo 100. Cada entrada sai assim que a pergunta é respondida ou fecha, quando o prazo vence ou quando a sessão dela termina; "esperando o usuário" com mais de 24 horas não volta. Só fica nesta pasta. |
+| `decisoes.log` | Registro de publicação, fechamento, restauração, falha e descarte de cada pedido de decisão: hora, ação, motivo, ids, chave do projeto, tipo, nome da ferramenta e número de tentativas. **Nunca** texto da pergunta, opções, contexto, resposta ou token. Roda por tamanho (cerca de 1 MB, mais um arquivo anterior, `decisoes.log.1`). |
 | `session-queue.json` | Pedidos de sessão na fila (nome, prompt inteiro, modelo, effort, pasta, contexto e estado). Até 200; os encerrados saem primeiro. |
 | `profile-roles.json` | O papel que você fixou para cada perfil de agente. |
 | `session-titles.json` | O nome que você deu a cada sessão líder (chave do projeto, id da sessão e nome), no máximo 500. |
@@ -25,13 +27,13 @@ A pasta é `~/.escritorio-agentes/` (ou a que a variável `ESCRITORIO_DIR` indic
 | `boards/<chave>.json` | O cache do Kanban de cada projeto. Guarda o vínculo com o Project e os ids dos campos; as colunas e opções; os cards (título, coluna, status, papel, agente, LT, Dev, QA, responsáveis, tipo, número, endereço, repositório, estado, etiquetas e PRs ligados); os cards locais, com a descrição (até 2000 caracteres); a ligação entre sessão e card; os cards ocultos; os PRs já vistos como mesclados; a fila de escritas pendentes (mover, papel, agente); e o estado offline. |
 | `backups/` | Só existe se você roda `tools/sync-plugin.mjs` (sincronização de desenvolvimento): uma cópia da pasta anterior do plugin, em `backups/plugin-<data>/`. Usuários do plugin instalado não têm essa pasta. |
 
-O servidor não grava prompts, eventos, perguntas nem instruções em disco.
+O servidor não grava prompts, eventos nem instruções em disco. Das perguntas, só as pendentes (`pending-questions.json`, acima).
 
 Fora dessa pasta, o servidor grava só quando você confirma **Criar arquivo** no diálogo **Novo perfil** do Elenco: o perfil de agente (`<nome>.md`, com o texto que você escreveu) em `.claude/agents/` da pasta do projeto ou em `~/.claude/agents/`. Arquivo existente nunca é sobrescrito.
 
 ## Uso de tokens (só com consentimento)
 
-O servidor pode ler os transcripts do Claude Code para somar o uso de tokens. **Ele só faz isso depois do seu consentimento**; antes, nenhum transcript é aberto nem listado. Consentir e apagar só valem pelo navegador, e ainda não há tela para isso (nem para ver os números): por enquanto existem só as rotas do servidor.
+O servidor pode ler os transcripts do Claude Code para somar o uso de tokens. **Ele só faz isso depois do seu consentimento**; antes, nenhum transcript é aberto nem listado. Consentir e apagar só valem pelo navegador, no painel de custo (botão **Custos**, atalho **U**): é nele que você permite a leitura, vê os números e apaga o histórico. No modo Demo o painel usa dados inventados e nada é lido. O custo é uma estimativa calculada nesta máquina, com a tabela de preços que vem no servidor (`server/precos.json`, que você pode sobrepor com um `precos.json` na pasta de dados); nenhum preço é buscado na internet.
 
 **O que é lido:** os arquivos `projects/*/*.jsonl` e os dos sub-agentes (`subagents/agent-*.jsonl` e o `.meta.json` de cada um), de todos os projetos, na pasta do Claude (`~/.claude` ou `CLAUDE_CONFIG_DIR`). O arquivo passa pela memória, mas só os campos abaixo são extraídos. Links simbólicos e junções dentro de `projects/` não são seguidos.
 
@@ -43,7 +45,7 @@ O servidor pode ler os transcripts do Claude Code para somar o uso de tokens. **
 - modelo, velocidade e a marca de pedido com prompt acima de 100 mil tokens;
 - número de respostas e de tokens (entrada, saída, leitura de cache e escrita de cache);
 - o número do card e de onde veio (nome da branch ou descrição do sub-agente);
-- para a leitura incremental: identificadores embaralhados (com sal local) de respostas e arquivos, até onde cada arquivo foi lido e a data do consentimento.
+- para a leitura incremental: identificadores embaralhados (com sal local) de respostas e arquivos, o instante e os números de tokens de cada resposta, até onde cada arquivo foi lido e a data do consentimento. Papel, vínculo com card e título são cruzados só na hora da consulta e não vão para `uso/`.
 
 **Nunca** são guardados texto de conversa, a descrição do sub-agente (usada só para achar o número do card e descartada), comando, caminho de arquivo ou credencial.
 
@@ -51,14 +53,14 @@ O servidor pode ler os transcripts do Claude Code para somar o uso de tokens. **
 
 **Histórico danificado:** se o histórico ficar ilegível, o arquivo danificado e os identificadores dele ficam guardados em `uso/` (só o conjunto mais recente, por 30 dias; os dados nele podem ter até 13 meses) antes de recomeçar; apagar o remove junto.
 
-**Como apagar:** `POST /api/uso/apagar` (ainda sem botão na tela) ou, com o servidor parado, apagando a pasta `uso/`. Apagar retira o consentimento: nada volta sozinho.
+**Como apagar:** pelo botão **Apagar histórico** do painel de custo (que pede confirmação) ou, com o servidor parado, apagando a pasta `uso/`. Apagar retira o consentimento: nada volta sozinho.
 
 ## O que fica só na memória do servidor
 
 - Os últimos 5 prompts de cada sessão, cortados em 8000 caracteres, e os prompts dos sub-agentes, cortados em 16000.
 - Os eventos recentes (ferramentas, sessões, agentes), no máximo 500 por projeto, e até 60 agentes por sessão.
 - A conversa do agente (a narração entre as ferramentas e a resposta final de cada turno), cortada em 2000 caracteres, no máximo 150 mensagens por projeto, à parte dos eventos. O plugin a lê da transcrição local da sessão, sem chamar o modelo, e o texto só vai ao servidor local; nunca vai a log nem a disco.
-- As perguntas, as permissões e as instruções pendentes. Cada pergunta expira em até 24 horas.
+- As permissões e as instruções pendentes, e as perguntas já respondidas (as pendentes também vão para `pending-questions.json`).
 - O elenco: nome, descrição, modelo e ferramentas dos perfis de agentes (`.md`) do projeto, do seu usuário, do plugin do escritório e dos plugins instalados e habilitados. Para achar esses últimos, o plugin roda `claude plugin list --json` (só leitura) ao começar a sessão e lê só a pasta `agents/` de cada um. O corpo do prompt dos perfis não é enviado.
 - A cota de 5 horas e a semanal da sua conta: só o percentual usado, o horário de renovação e a hora da leitura, só na memória do servidor local, e somem quando ele encerra. Nada de plano, valor em dinheiro, e-mail ou identificador de conta.
 

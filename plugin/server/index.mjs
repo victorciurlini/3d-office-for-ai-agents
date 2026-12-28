@@ -13,8 +13,9 @@ import { msg, detalhe, expandir } from './mensagens.mjs'
 import { ehAvisoAutomatico } from './avisos.mjs'
 import { prepararPerfil, gravarPerfil, CAMPOS_DE_CAMINHO } from './perfis.mjs'
 import { definirIdioma, resolverIdioma, termo } from './idioma.mjs'
-import { criarUso, DIMENSOES as DIMENSOES_DO_USO } from './uso.mjs'
-import { buildLaunch, resolveClaude, childEnv, EFFORTS_LANCADOR, envHasApiVars, LAUNCH_COOLDOWN_MS, LaunchError, buildKill, killTree, runFile, buildDesktop, validateName, validatePrompt, validateModel, validateEffort } from './launch.mjs'
+import { criarUso, tetoDeLinhas, DIMENSOES as DIMENSOES_DO_USO } from './uso.mjs'
+import { comCusto, carregarPrecos } from './precos.mjs'
+import { buildLaunch, resolveClaude, childEnv, EFFORTS_LANCADOR, envHasApiVars, LAUNCH_COOLDOWN_MS, LaunchError, buildKill, killTree, runFile, buildDesktop, validateName, validatePapel, validatePrompt, validateModel, validateEffort } from './launch.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 // #149: fonte única da versão = plugin.json (cópia instalada: ../.claude-plugin; repositório: ../plugin/.claude-plugin).
@@ -91,6 +92,15 @@ const PROFILE_ROLES_FILE = process.env.ESCRITORIO_PROFILE_ROLES_FILE || path.joi
 const AGENT_NAMES_FILE = process.env.ESCRITORIO_AGENT_NAMES_FILE || path.join(DIR, 'agent-names.json') // V1-106 (#349): nomes dados pelo usuário a sub-agentes
 const APPEARANCE_FILE = process.env.ESCRITORIO_APPEARANCE_FILE || path.join(DIR, 'appearance.json') // V1-111 (#354): aparência escolhida para os personagens
 const CUSTOM_ROLES_FILE = process.env.ESCRITORIO_CUSTOM_ROLES_FILE || path.join(DIR, 'custom-roles.json') // V1-114 (#358): papéis criados pelo usuário
+// V1-204 (#549): registro das decisões (sem texto) e pendentes que sobrevivem ao reinício (com texto, só nesta pasta local).
+const DECISOES_LOG = process.env.ESCRITORIO_DECISOES_LOG || path.join(DIR, 'decisoes.log')
+const PENDING_FILE = process.env.ESCRITORIO_PENDING_FILE || path.join(DIR, 'pending-questions.json')
+const DECISOES_LOG_MAX = Number(process.env.ESCRITORIO_DECISOES_LOG_MAX) > 0 ? Number(process.env.ESCRITORIO_DECISOES_LOG_MAX) : 1024 * 1024
+const RESTORE_GRACE_MS = (Number(process.env.ESCRITORIO_RESTORE_GRACE_SEG) > 0 ? Number(process.env.ESCRITORIO_RESTORE_GRACE_SEG) : 60) * 1000
+const PERSIST_KINDS = ['ask', 'decision', 'waiting']
+const PERSIST_MAX = 100
+const WAITING_MAX_AGE_MS = 24 * 3600 * 1000
+const PRAZO_FOLGA_MS = 5000 // o plugin fecha no prazo dele; o servidor só fecha depois, se ele não o fez
 const MAX_BODY = 256 * 1024
 const MAX_EVENTS = 500
 const SNAPSHOT_EVENTS = 200
@@ -242,26 +252,102 @@ function snapshotEvents(pr) {
 const validKey = (k) => typeof k === 'string' && /^[a-zA-Z0-9._-]{1,120}$/.test(k)
 
 function publicQuestion(q) {
-  return { id: q.id, project: q.project, session: q.session, agentId: q.agentId, kind: q.kind, tool: q.tool, target: q.target, toolUseId: q.toolUseId, title: q.title, questions: q.questions, options: q.options, files: q.files, status: q.status, answers: q.answers, answeredBy: q.answeredBy, createdAt: q.createdAt, answeredAt: q.answeredAt, expiresAt: q.expiresAt, recommended: q.recommended, context: q.context, allowFreeText: q.allowFreeText, onlyInApp: q.onlyInApp === true, appLink: q.appLink || null, novaSessao: q.novaSessao === true, sessaoTitulo: q.sessaoTitulo || '', ...(q.proposal ? { proposal: publicProposal(q.proposal) } : {}) }
+  return { id: q.id, project: q.project, session: q.session, agentId: q.agentId, kind: q.kind, tool: q.tool, target: q.target, toolUseId: q.toolUseId, title: q.title, questions: q.questions, options: q.options, files: q.files, status: q.status, answers: q.answers, answeredBy: q.answeredBy, createdAt: q.createdAt, answeredAt: q.answeredAt, expiresAt: q.expiresAt, closedReason: q.closedReason, recommended: q.recommended, context: q.context, allowFreeText: q.allowFreeText, onlyInApp: q.onlyInApp === true, appLink: q.appLink || null, novaSessao: q.novaSessao === true, sessaoTitulo: q.sessaoTitulo || '', ...(q.proposal ? { proposal: publicProposal(q.proposal) } : {}) }
 }
 // V1-90 (#327): o cartão mostra tudo, inclusive o prompt inteiro e a pasta resolvida pelo servidor.
 function publicProposal(p) {
-  return { name: p.name, prompt: p.prompt, model: p.model, effort: p.effort, project: p.project, folder: p.cwd, state: p.state === 'launching' ? 'pending' : p.state, sessionId: p.sessionId, ended: p.ended === true, cleared: p.cleared === true, desktop: p.desktop }
+  return { name: p.name, prompt: p.prompt, model: p.model, effort: p.effort, papel: p.papel || null, project: p.project, folder: p.cwd, state: p.state === 'launching' ? 'pending' : p.state, sessionId: p.sessionId, ended: p.ended === true, cleared: p.cleared === true, desktop: p.desktop }
+}
+
+// V1-204 (#549): uma linha JSON por publicação, fechamento, restauração e falha do plugin. NUNCA token, pergunta, opções, contexto
+// nem resposta. Rotação por tamanho (um arquivo anterior). Falha de escrita não derruba a rota.
+function logDecisao(acao, motivo, q, extra = {}) {
+  try {
+    const line = JSON.stringify({ ts: Date.now(), acao, motivo: motivo || '', id: q.id || '', project: q.project || '', session: q.session || '', kind: q.kind || '', tool: clip(String(q.tool || ''), 60), tentativas: q.tentativas || 0, ...extra }) + '\n'
+    fs.mkdirSync(path.dirname(DECISOES_LOG), { recursive: true })
+    let size = 0
+    try { size = fs.statSync(DECISOES_LOG).size } catch {}
+    if (size + line.length > DECISOES_LOG_MAX) fs.renameSync(DECISOES_LOG, DECISOES_LOG + '.1')
+    fs.appendFileSync(DECISOES_LOG, line, { mode: 0o600 })
+  } catch {}
+}
+// Só as pendentes (ask, decision, waiting) de sessão não encerrada; sai do arquivo assim que fecha. Sem os arquivos anexados.
+function savePending() {
+  try {
+    const out = []
+    const now = Date.now()
+    for (const pr of projects.values()) for (const q of pr.questions.values()) {
+      if (q.status !== 'pending' || !PERSIST_KINDS.includes(q.kind) || pr.sessions.get(q.session)?.ended) continue
+      if (q.expiresAt && q.expiresAt <= now) continue
+      const { _restored: _r, _consultada: _c, files: _f, ...rest } = q
+      out.push({ ...rest, files: [] })
+    }
+    out.sort((a, b) => a.createdAt - b.createdAt)
+    fs.mkdirSync(path.dirname(PENDING_FILE), { recursive: true })
+    const tmp = `${PENDING_FILE}.${process.pid}.tmp`
+    fs.writeFileSync(tmp, JSON.stringify(out.slice(-PERSIST_MAX)) + '\n', { mode: 0o600 })
+    fs.renameSync(tmp, PENDING_FILE) // gravação atômica
+  } catch {} // sem disco: as pendentes seguem em memória
+}
+// Decisão/pergunta com prazo: se o plugin não a fechar (morreu), o servidor fecha um pouco depois.
+function armarPrazo(key, q) {
+  if (!q.expiresAt || (q.kind !== 'ask' && q.kind !== 'decision')) return
+  setTimeout(() => closeQuestion(key, q, 'expired', {}, 'prazo'), Math.max(0, q.expiresAt - Date.now()) + PRAZO_FOLGA_MS).unref()
+}
+// V1-204 (#549): no arranque, devolve as pendentes. A sessão volta como esboço (para o cartão ter personagem na tela) até o
+// plugin mandar o session.start; `ask`/`decision` que ninguém consultar fecham (o plugin que perguntou morreu).
+function restaurarPendentes() {
+  let lista = []
+  try { lista = JSON.parse(fs.readFileSync(PENDING_FILE, 'utf8')) } catch {}
+  if (!Array.isArray(lista)) lista = []
+  const now = Date.now()
+  const restauradas = []
+  for (const x of lista.slice(-PERSIST_MAX)) {
+    if (!x || typeof x !== 'object' || !/^[A-Za-z0-9]+$/.test(x.id) || !validKey(x.project) || !PERSIST_KINDS.includes(x.kind) || x.status !== 'pending') continue
+    if ((x.expiresAt && x.expiresAt <= now) || (x.kind === 'waiting' && now - x.createdAt > WAITING_MAX_AGE_MS)) { logDecisao('fechamento', 'prazo', x); continue }
+    const q = { ...x, _restored: true }
+    const pr = proj(q.project)
+    pr.questions.set(q.id, q)
+    questionIndex.set(q.id, { key: q.project, q })
+    if (q.session && !pr.sessions.has(q.session)) pr.sessions.set(q.session, { id: q.session, project: q.project, model: null, cwd: null, title: titleOf(q.project, q.session) || null, startedAt: now, lastTs: now, idle: true, stale: false, ended: false, context: null, agents: [], prompts: [], _restored: true, _aviso: true })
+    armarPrazo(q.project, q)
+    logDecisao('restauracao', '', q)
+    restauradas.push(q)
+  }
+  savePending()
+  if (restauradas.length) setTimeout(() => {
+    // O `waiting` não é consultado por ninguém: vale a sessão. Voltou (session.start, ou o poll de instruções enquanto o
+    // reenvio espera o RESUME_GAP_MS do plugin) ou tem pergunta consultada: o cartão fica. Só o esboço: fecha.
+    const voltou = (q) => { const s = proj(q.project).sessions.get(q.session); return !q.session || !s?._restored || s._voltou === true || restauradas.some((o) => o.session === q.session && o._consultada) }
+    const orfas = restauradas.filter((q) => (q.kind === 'waiting' ? !voltou(q) : !q._consultada))
+    for (const q of orfas) {
+      if (!closeQuestion(q.project, q, 'chat', {}, 'reinicio')) continue
+      const pr = proj(q.project)
+      if (pr.sessions.get(q.session)?._restored && ![...pr.questions.values()].some((o) => o.session === q.session && o.status === 'pending')) {
+        pr.sessions.delete(q.session)
+        broadcast(q.project, 'session', { session: { id: q.session, forgotten: true } })
+      }
+    }
+  }, RESTORE_GRACE_MS).unref()
 }
 
 // V1-18 (#178): fecha uma pergunta pendente (resposta de quem não passou pelo POST /api/answers) e acorda o long-poll.
-function closeQuestion(key, q, by, answers) {
+// V1-204 (#549): `motivo` (closedReason) diz por que fechou, sem mudar os valores de `answeredBy`.
+function closeQuestion(key, q, by, answers, motivo) {
   if (q.status !== 'pending') return false
   q.status = 'answered'; q.answers = answers; q.answeredBy = by; q.answeredAt = Date.now()
+  q.closedReason = motivo || (by === 'office' ? 'escritorio' : by === 'superseded' ? 'superseded' : by === 'expired' ? 'prazo' : 'chat')
+  logDecisao('fechamento', q.closedReason, q)
+  if (PERSIST_KINDS.includes(q.kind)) savePending()
   broadcast(key, 'answer', publicQuestion(q))
   for (const f of [...(waiters.get(q.id) || [])]) f()
   return true
 }
 // `waiting` pendentes da sessão: um novo substitui o anterior ('superseded'); o prompt do usuário ou o fim da sessão fecham ('chat').
-function closeWaiting(key, pr, session, by, exceptId) {
+function closeWaiting(key, pr, session, by, motivo) {
   let n = 0
   if (!session) return n
-  for (const q of pr.questions.values()) if (q.kind === 'waiting' && q.session === session && q.id !== exceptId && closeQuestion(key, q, by, {})) n++
+  for (const q of pr.questions.values()) if (q.kind === 'waiting' && q.session === session && closeQuestion(key, q, by, {}, motivo)) n++
   return n
 }
 
@@ -328,7 +414,7 @@ function itemDaFila(x) {
   try {
     return {
       id: x.id, project: x.project, session: clip(String(x.session || ''), 80), name: validateName(x.name), prompt: validatePrompt(x.prompt),
-      model: validateModel(x.model), effort: validateEffort(x.effort), folder: x.folder, context: clip(String(x.context || ''), 1000), state: x.state,
+      model: validateModel(x.model), effort: validateEffort(x.effort), papel: validatePapel(x.papel), folder: x.folder, context: clip(String(x.context || ''), 1000), state: x.state,
       createdAt: x.createdAt, updatedAt: x.updatedAt, deliveries: Number.isInteger(x.deliveries) && x.deliveries > 0 ? x.deliveries : 0,
       turnId: typeof x.turnId === 'string' && x.turnId ? clip(x.turnId, 120) : null, outcome: typeof x.outcome === 'string' ? clip(x.outcome, 20) : null,
     }
@@ -667,13 +753,15 @@ loadAgentNames()
 const APPEARANCE_ENUMS = {
   skin: ['#FFDCC2', '#F8CBA8', '#F0BC92', '#E0A878', '#C98C5C', '#A9704A', '#8A5634', '#6B3F25'],
   hair: ['#5B3A24', '#6B4630', '#3E2718', '#2A1B12', '#17120F', '#E6C673', '#CFA650', '#B6492B', '#D2691E', '#8B9099', '#3B82F6', '#EC4899', '#10B981', '#A855F7', '#F97316'],
-  hairStyle: ['spiky', 'fringe', 'side_part', 'messy', 'bun', 'short'],
+  hairStyle: ['spiky', 'fringe', 'side_part', 'messy', 'bun', 'short', 'buzz', 'quiff', 'bob', 'ponytail', 'long', 'curly', 'afro'],
   eyes: ['#2B6CE0', '#3FA7D6', '#5B3A22', '#6A4A2A', '#3E8E41', '#7A5CC0', '#6B7280', '#C8892B', '#1F8A8A'],
   sleeve: ['#2F5DA8', '#D14B4B', '#3C8C5A', '#E2A33A', '#7B5BC4', '#4A4F5C', '#E8E2D4', '#2FA3A8'],
   pants: ['#3B5B92', '#2E4A7A', '#4A6FA5', '#B8A27A', '#C9B58A', '#2B2B33', '#3A3A44', '#5B6B3A'],
   shoes: ['#2B2B33', '#C0392B', '#2F6FDE', '#E8E8E8', '#3C8C5A', '#E2A33A'],
-  accessory: ['none', 'glasses', 'headphones', 'cap'],
-  shirt: ['#2F5DA8', '#D14B4B', '#3C8C5A', '#E2A33A', '#7B5BC4', '#4A4F5C', '#E8E2D4', '#2FA3A8'],
+  accessory: ['none', 'glasses', 'headphones', 'cap', 'square_glasses', 'sunglasses', 'headset', 'beanie', 'bucket', 'bow'],
+  shirt: ['role', '#2F5DA8', '#D14B4B', '#3C8C5A', '#E2A33A', '#7B5BC4', '#4A4F5C', '#E8E2D4', '#2FA3A8'],
+  special: ['none', 'dgeison'],
+  beard: ['none', 'mustache', 'full'],
 }
 const papelDeAparencia = (r) => r === 'manager' || r === 'po' || papelAceito(r) // ids de CONFIG.ROLES (embutidos e personalizados)
 const APPEARANCE_KINDS = ['session', 'profile', 'role']
@@ -904,9 +992,10 @@ function marcarInstrucaoIniciada(pr, ev) {
   const full = String((ev.data && (ev.data.full || ev.data.text)) || '').trim()
   const abertas = pr.instructions.filter((x) => (x.session || x.deliveredTo) === ev.session && x.status === 'delivered' && !x.startedAt && !x.text.startsWith('/')) // comandos (/compact, /model...) o plugin executa sem prompt
   const ins = abertas.find((x) => x.text.trim() === full) || abertas.find((x) => full && x.text.trim().startsWith(full.slice(0, 200))) || abertas[0]
-  if (!ins) return
+  if (!ins) return null
   ins.startedAt = ev.ts
   broadcast(ev.project, 'instruction', ins)
+  return ins
 }
 
 // Aplica um evento ao estado da sessão; devolve a sessão.
@@ -915,6 +1004,7 @@ const ROLE_SOURCES = ['declared', 'profile', 'table', 'heuristic', 'user']
 function applyEvent(pr, ev) {
   if (!ev.session) return null
   let s = pr.sessions.get(ev.session)
+  if (!s && ev.type === 'papel.falha') return null // V1-214 (#561): é só um aviso; nunca cria sessão nem personagem
   if (!s) {
     s = { id: ev.session, project: ev.project, model: null, cwd: null, title: titleOf(ev.project, ev.session) || null, startedAt: ev.ts, lastTs: ev.ts, idle: false, stale: false, ended: false, context: null, agents: [], prompts: [] }
     pr.sessions.set(ev.session, s)
@@ -929,6 +1019,7 @@ function applyEvent(pr, ev) {
   switch (ev.type) {
     case 'session.start':
       s.ended = false; s.idle = true; s.startedAt = ev.ts
+      delete s._restored // V1-204 (#549): o plugin voltou
       if (typeof d.cwd === 'string') s.cwd = clip(d.cwd, 400)
       if (typeof d.title === 'string' && !titleOf(s.project, s.id)) s.title = clip(d.title, 120) // o nome do usuário (V1-86) vence o do host
       // V1-30 (#206): por onde a sessão compacta ('session' | 'command' | ''); ausente (plugin antigo) = desconhecido, a UI mantém o comportamento atual
@@ -939,8 +1030,12 @@ function applyEvent(pr, ev) {
     case 'command.result': if (!sub && d.command === 'compact' && d.ok === false && d.unsupported === true) s.compactVia = ''; break
     case 'session.end': s.ended = true; if (s._tools) s._tools.clear(); if (!sub) soltarInstancias(s.project, (k) => k.startsWith(s.id + '/')); break
     case 'prompt':
-      if (!sub) { s.idle = false; clearLeaderTools(s); s._aviso = d.source === 'sistema' } // V1-176 (#494): turno de aviso automático
-      if (!sub && d.source === 'instruction') marcarInstrucaoIniciada(pr, ev) // V1-88 (#319): a sessão abriu um turno com a instrução do escritório
+      if (!sub) {
+        s.idle = false; clearLeaderTools(s)
+        const ins = d.source === 'instruction' ? marcarInstrucaoIniciada(pr, ev) : null // V1-88 (#319): a sessão abriu um turno com a instrução do escritório
+        // V1-176 (#494) e V1-204 (#549): turno automático (aviso, ou instrução de parado, handoff e resume); a escrita pela pessoa não é
+        s._aviso = d.source === 'sistema' || !!(ins && (ins.auto || ins.kind === 'handoff' || ins.kind === 'resume'))
+      }
       s.ended = false
       // O texto completo fica só no estado da sessão (os eventos levam só o resumo).
       if (!sub && typeof d.full === 'string' && d.full) {
@@ -1039,6 +1134,7 @@ function forgetSession(key, id) {
   soltarInstancias(key, (k) => k === id || k.startsWith(id + '/')) // o nome do líder é o título, removido acima
   pr.events = pr.events.filter((e) => e.session !== id)
   for (const [qid, q] of pr.questions) if (q.session === id) pr.questions.delete(qid)
+  savePending() // V1-204 (#549): as pendentes da sessão esquecida saem do arquivo
   broadcast(key, 'session', { session: { id, forgotten: true } })
   flushAgentNames()
   return true
@@ -1093,7 +1189,7 @@ function avisarParados(key, pr, now) {
   const text = due.length === 1
     ? `📋 Escritório: o LT ${desc(due[0])} está parado sem sub-agente desde ${hhmm(due[0].paradoDesde)}. Antes de agir, confira o que ele espera: fila de testes, QA, merge de outro card ou uma resposta sua. O aviso mostra um card só, e o LT pode ter outro em andamento. Só dispense-o se nada mais faltar.`
     : `📋 Escritório: ${due.length} LTs estão parados sem sub-agente: ${due.map((s) => `${desc(s)} desde ${hhmm(s.paradoDesde)}`).join('; ')}. Antes de agir, confira o que cada um espera: fila de testes, QA, merge de outro card ou uma resposta sua. O aviso mostra um card por LT, e o LT pode ter outro em andamento. Só dispense-os se nada mais faltar.`
-  const ins = { id: newId('i'), project: key, session: gp.id, text: clip(text, 8000), status: 'queued', createdAt: now }
+  const ins = { id: newId('i'), project: key, session: gp.id, text: clip(text, 8000), status: 'queued', createdAt: now, auto: true }
   pr.instructions.push(ins)
   broadcast(key, 'instruction', ins)
 }
@@ -1113,6 +1209,29 @@ function consultaDoUso(sp) {
   const por = sp.get('por'); if (por !== null) { q.por = por.split(','); if (!q.por.every((d) => Object.hasOwn(DIMENSOES_DO_USO, d))) return null }
   const limite = sp.get('limite'); if (limite !== null) { if (!/^[1-9]\d{0,5}$/.test(limite)) return null; q.limite = Number(limite) }
   return { q }
+}
+
+// #489: GET /api/uso/tarefas. { q } ou null se algum parâmetro estiver fora do formato.
+const FILTROS_DE_TAREFAS = {
+  de: /^\d{4}-\d{2}-\d{2}$/, ate: /^\d{4}-\d{2}-\d{2}$/, projeto: /^[0-9a-f]{16}$/,
+  papel: /^[A-Za-z0-9][A-Za-z0-9_:.-]{0,63}$/, modelo: /^[a-z0-9][a-z0-9.:@[\]-]{0,79}$/,
+  card: /^([1-9]\d{0,5}|gestao|nao-atribuido)$/, estado: /^(backlog|todo|in_progress|review|done|other|sem-estado)$/, limite: /^[1-9]\d{0,5}$/,
+  // #491: o id exato de uma tarefa (só comparação de igualdade, nunca caminho nem regex)
+  tarefa: /^(?:[0-9a-f]{16}|-):(?:card:[1-9]\d{0,5}|branch:[\p{L}\p{N}_][\p{L}\p{N}._/#+-]{0,99}|sessao:[A-Za-z0-9-]{1,64}|gestao|nao-atribuido)$/u,
+}
+function consultaDasTarefas(sp) {
+  const q = {}
+  for (const [k, re] of Object.entries(FILTROS_DE_TAREFAS)) { const v = sp.get(k); if (v !== null) { if (!re.test(v)) return null; q[k] = v } }
+  return { q }
+}
+// O que só a thread principal sabe: quadros em cache, papéis atuais e nomes de sessão (o do usuário vence o do host).
+function contextoDasTarefas() {
+  const papeis = {}, titulos = {}
+  for (const set of poRoles.values()) for (const id of set) papeis[id] = 'po'
+  for (const id of roles.values()) papeis[id] = 'manager'
+  for (const pr of projects.values()) for (const s of pr.sessions.values()) if (s.title) titulos[s.id] = s.title
+  for (const m of sessionTitles.values()) for (const [id, t] of m) titulos[id] = t
+  return { quadros: sync.quadrosConhecidos(), papeis, titulos }
 }
 
 // ---------- ciclo de vida: stale e auto-encerramento ----------
@@ -1166,11 +1285,30 @@ const lastLaunch = new Map() // projeto -> epoch ms do último lançamento (limi
 const isDir = (d) => { try { return fs.statSync(d).isDirectory() } catch { return false } }
 
 // Único caminho de lançamento (rota "Nova sessão" e clique numa proposta). Devolve { status, body, headers? }; só abre terminal com status 200.
-async function lancarSessao({ project, cwd, name, prompt, model, effort }) {
+// V1-214 (#561): sessão pedida com papel que não apareceu no prazo: linha no feed (o escritório nunca assume LT em silêncio).
+const PAPEL_PRAZO_MS = minEnv('ESCRITORIO_PAPEL_PRAZO_SEG', 60) * 1000
+function avisarPapelNaoChegou(key, id, nome, papel) {
+  const L = lancadas.get(id)
+  if (!L || L.chegou) return
+  const pr = proj(key)
+  const ev = { id: newId('e'), project: key, session: id, type: 'papel.falha', ts: Date.now(), agentId: null, data: { motivo: 'nao-chegou', nome, papel } }
+  pr.events.push(ev)
+  trimEvents(pr)
+  broadcast(key, 'event', ev)
+}
+// O papel nasce no lançamento (pelo --session-id). Se a sessão chegar sob outra chave de projeto, ele acompanha; só na 1a chegada.
+function chegouLancada(key, id) {
+  const L = lancadas.get(id)
+  if (!L || !L.papel || L.chegou) return []
+  L.chegou = true
+  return L.papel === 'po' && L.project !== key ? setRole(key, id, 'po') : []
+}
+
+async function lancarSessao({ project, cwd, name, prompt, model, effort, papel }) {
   const erro = (status, error, headers) => ({ status, body: { error }, headers })
   if (!cwd) return erro(400, msg('lancador.projeto-desconhecido'))
   let plan
-  try { plan = buildLaunch({ cwd, name, prompt, claudeBin: resolveClaude(process.env), model, effort }) } catch (e) {
+  try { papel = validatePapel(papel); plan = buildLaunch({ cwd, name, prompt, claudeBin: resolveClaude(process.env), model, effort }) } catch (e) {
     if (e instanceof LaunchError) return erro(e.code, e.msg)
     throw e
   }
@@ -1185,14 +1323,21 @@ async function lancarSessao({ project, cwd, name, prompt, model, effort }) {
   const pedido = { ...(plan.model ? { modelRequested: plan.model } : {}), ...(plan.effort ? { effortRequested: plan.effort } : {}) }
   lastLaunch.set(project, now)
   if (plan.name) { const t = cleanTitle(plan.name); if (t) setSessionTitle(project, plan.sessionId, t) } // V1-86: o nome do lançador já nasce como título (também em dry-run: é só um arquivo de nomes)
-  const registrar = (pid) => { launched.set(plan.sessionId, { pid, project, name: plan.name, at: now, ...pedido }); lancadas.set(plan.sessionId, { project, cwd, ended: false, desktop: null, proposalId: null }) }
+  if (papel === 'po') setRole(project, plan.sessionId, 'po') // V1-214: antes de a janela abrir, como o título
+  const registrar = (pid) => {
+    launched.set(plan.sessionId, { pid, project, name: plan.name, at: now, ...pedido })
+    lancadas.set(plan.sessionId, { project, cwd, ended: false, desktop: null, proposalId: null, papel, chegou: false })
+    if (papel) setTimeout(() => avisarPapelNaoChegou(project, plan.sessionId, plan.name, papel), PAPEL_PRAZO_MS).unref()
+  }
+  const semTerminal = (detalhe) => { lastLaunch.delete(project); setSessionTitle(project, plan.sessionId, ''); if (papel === 'po') setRole(project, plan.sessionId, 'lead'); return erro(500, msg('lancador.terminal-falhou', { detalhe })) }
   if (LAUNCH_DRYRUN) {
+    if (process.env.ESCRITORIO_LAUNCH_DRYRUN_FALHA === '1') return semTerminal('dry-run') // só para teste: o terminal que não abre
     registrar(DRYRUN_FAKE_PID) // PID falso: o kill em dry-run só calcula o comando
-    return { status: 200, body: { sessionId: plan.sessionId, pid: 0, dryRun: { file: plan.file, args: plan.args, cwd: plan.cwd, envHasApiKey: envHasApiVars(env), envHasEffortLevel: Object.keys(env).some((k) => k.toUpperCase() === 'CLAUDE_CODE_EFFORT_LEVEL'), ...pedido } } }
+    return { status: 200, body: { sessionId: plan.sessionId, pid: 0, dryRun: { file: plan.file, args: plan.args, cwd: plan.cwd, envHasApiKey: envHasApiVars(env), envHasEffortLevel: Object.keys(env).some((k) => k.toUpperCase() === 'CLAUDE_CODE_EFFORT_LEVEL'), ...pedido, ...(papel ? { papel } : {}) } } }
   }
   const child = spawn(plan.file, plan.args, { cwd: plan.cwd, env, detached: true, windowsHide: false, windowsVerbatimArguments: true, stdio: 'ignore' })
   const spawned = await new Promise((resolve) => { child.once('spawn', () => resolve(null)); child.once('error', (e) => resolve(e)) })
-  if (spawned) { lastLaunch.delete(project); setSessionTitle(project, plan.sessionId, ''); return erro(500, msg('lancador.terminal-falhou', { detalhe: spawned.message })) }
+  if (spawned) return semTerminal(spawned.message)
   child.unref()
   registrar(child.pid)
   return { status: 200, body: { sessionId: plan.sessionId, pid: child.pid } }
@@ -1209,13 +1354,13 @@ function vencerProposta(ent) {
   const q = ent.q
   if (q.proposal.state !== 'pending' || !q.expiresAt || q.expiresAt > Date.now()) return
   q.proposal.state = 'expired'
-  closeQuestion(ent.key, q, 'expired', { outcome: 'expired' })
+  closeQuestion(ent.key, q, 'expired', { outcome: 'expired' }, 'prazo')
 }
 // POST /api/questions com kind 'session': valida com as MESMAS regras do lançador e resolve a pasta aqui (nunca vem do cliente).
 function criarProposta(res, b) {
   const d = b.proposal && typeof b.proposal === 'object' && !Array.isArray(b.proposal) ? b.proposal : {}
-  let name, prompt, model, effort
-  try { name = validateName(d.name); prompt = validatePrompt(d.prompt); model = validateModel(d.model); effort = validateEffort(d.effort) } catch (e) {
+  let name, prompt, model, effort, papel
+  try { name = validateName(d.name); prompt = validatePrompt(d.prompt); model = validateModel(d.model); effort = validateEffort(d.effort); papel = validatePapel(d.papel) } catch (e) {
     if (e instanceof LaunchError) return send(res, e.code, { error: e.msg })
     throw e
   }
@@ -1234,11 +1379,12 @@ function criarProposta(res, b) {
     tool: clip(String(b.tool || 'ProporSessao'), 60), target: '', toolUseId: clip(String(b.toolUseId || ''), 80), files: [], title: '', questions: [],
     recommended: null, context: typeof b.context === 'string' ? clip(b.context, 1000) : '', allowFreeText: false,
     status: 'pending', answers: null, answeredBy: null, createdAt: now, answeredAt: null, expiresAt,
-    proposal: { name, prompt, model, effort, project, cwd, state: 'pending', sessionId: null, ended: false, desktop: null },
+    proposal: { name, prompt, model, effort, papel, project, cwd, state: 'pending', sessionId: null, ended: false, desktop: null },
   }
   pr.questions.set(q.id, q)
   questionIndex.set(q.id, { key: b.project, q })
   setTimeout(() => vencerProposta({ key: b.project, q }), expiresAt - now + 20).unref()
+  logDecisao('publicacao', '', q)
   broadcast(b.project, 'question', publicQuestion(q))
   return send(res, 200, { ok: true, id: q.id, viewers: pr.clients.size })
 }
@@ -1309,7 +1455,8 @@ function markEnded(key, id, reason) {
     broadcast(key, 'event', ev)
     closeAgents(key, pr, s, () => true, reason)
     flushAgentNames()
-    closeWaiting(key, pr, id, 'chat')
+    closeWaiting(key, pr, id, 'chat', 'session.end')
+    savePending()
   }
   marcarFimLancada(id, true)
   broadcastSession(key, s)
@@ -1327,8 +1474,8 @@ function launchProjects() {
 function gravarNaFila(res, b) {
   for (const k of ['cwd', 'path', 'folder', 'dir']) if (k in b) return send(res, 400, { error: msg('lancador.pasta-nao-aceita', { campo: k }) })
   if (!validKey(b.project)) return send(res, 400, { error: msg('geral.project-invalido') })
-  let name, prompt, model, effort
-  try { name = validateName(b.name); prompt = validatePrompt(b.prompt); model = validateModel(b.model); effort = validateEffort(b.effort) } catch (e) {
+  let name, prompt, model, effort, papel
+  try { name = validateName(b.name); prompt = validatePrompt(b.prompt); model = validateModel(b.model); effort = validateEffort(b.effort); papel = validatePapel(b.papel) } catch (e) {
     if (e instanceof LaunchError) return send(res, e.code, { error: e.msg })
     throw e
   }
@@ -1345,7 +1492,7 @@ function gravarNaFila(res, b) {
   }
   const now = Date.now()
   const item = {
-    id: newId('f'), project: b.project, session: clip(String(b.session || ''), 80), name, prompt, model, effort, folder,
+    id: newId('f'), project: b.project, session: clip(String(b.session || ''), 80), name, prompt, model, effort, papel, folder,
     context: typeof b.context === 'string' ? clip(b.context, 1000) : '', state: 'pendente', createdAt: now, updatedAt: now, deliveries: 0, turnId: null, outcome: null,
   }
   fila.push(item)
@@ -1539,12 +1686,14 @@ async function route(req, res) {
     }
     const sess = applyEvent(pr, ev)
     const roleChanged = sess && ev.type === 'session.start' && !agentId && (data.role === 'manager' || (data.role === 'po' && roleOf(b.project, sess.id) !== 'manager')) ? setRole(b.project, sess.id, data.role) : []
+    if (sess && !agentId && ev.type === 'session.start') roleChanged.push(...chegouLancada(b.project, sess.id)) // V1-214 (#561)
     // Eventos continuam leves: o prompt completo já foi para o estado da sessão.
     if ('full' in data || 'prompt' in data || 'promptTruncated' in data) { const { full: _f, prompt: _p, promptTruncated: _t, ...rest } = data; ev.data = rest }
     pr.events.push(ev)
     trimEvents(pr)
     broadcast(b.project, 'event', ev)
-    if (sess && !agentId && ((ev.type === 'prompt' && data.source === 'user') || ev.type === 'session.end')) closeWaiting(b.project, pr, sess.id, 'chat') // V1-18: a pessoa respondeu pelo chat (ou a sessão acabou)
+    if (sess && !agentId && ((ev.type === 'prompt' && data.source === 'user') || ev.type === 'session.end')) closeWaiting(b.project, pr, sess.id, 'chat', ev.type === 'prompt' ? 'prompt-do-usuario' : 'session.end') // V1-18: a pessoa respondeu pelo chat (ou a sessão acabou)
+    if (sess && !agentId && ev.type === 'session.end') savePending() // V1-204 (#549): pendentes de sessão encerrada saem do arquivo
     if (sess) refreshParado(b.project, pr, sess, Date.now(), ev.type === 'turn.end' && !agentId ? ev.ts : 0) // V1-38 (#215)
     if (sess) broadcastSession(b.project, sess)
     if (sess && ev.type === 'session.start' && !agentId && sess.cwd) sync.noteCwd(b.project, sess.cwd)
@@ -1603,8 +1752,14 @@ async function route(req, res) {
       expiresAt = Math.round(x)
     }
     const pr = proj(b.project)
+    // V1-204 (#549): a repetição de um POST que deu certo (resposta perdida) devolve a mesma pergunta.
+    const session = clip(String(b.session || ''), 80)
+    const clientId = typeof b.clientId === 'string' ? clip(b.clientId, 100) : ''
+    const repetida = clientId ? [...pr.questions.values()].find((x) => x.clientId === clientId && x.session === session) : null
+    if (repetida) return send(res, 200, { ok: true, id: repetida.id, viewers: pr.clients.size, repeated: true })
     const q = {
-      id: newId('q'), project: b.project, session: clip(String(b.session || ''), 80), agentId: clip(String(b.agentId || ''), 80) || null, kind,
+      id: newId('q'), project: b.project, session, clientId: clientId || undefined, agentId: clip(String(b.agentId || ''), 80) || null, kind,
+      tentativas: Number.isInteger(b.tentativa) && b.tentativa > 0 ? Math.min(b.tentativa, 100) : 1,
       tool: clip(String(b.tool || (kind === 'ask' ? 'AskUserQuestion' : '')), 60), target: clip(String(b.target || ''), 400), toolUseId: clip(String(b.toolUseId || ''), 80),
       files: Array.isArray(b.files) ? b.files.slice(0, 8) : [],
       title: clip(String(b.title || ''), 400),
@@ -1618,22 +1773,43 @@ async function route(req, res) {
       novaSessao: kind === 'permission' && b.novaSessao === true,
       sessaoTitulo: kind === 'permission' && b.novaSessao === true && typeof b.sessaoTitulo === 'string' ? clip(b.sessaoTitulo, 200) : '',
     }
-    // V1-176 (#494): a pergunta do fim de um turno automático não toma o lugar da que a pessoa ainda não respondeu.
-    if (kind === 'waiting' && q.tool === 'fim-de-turno' && pr.sessions.get(q.session)?._aviso) {
+    // V1-176 (#494) e V1-204 (#549): o fim de um turno automático (ou de sessão desconhecida) não toma o lugar da pergunta que a pessoa ainda não respondeu.
+    const dona = pr.sessions.get(q.session)
+    if (kind === 'waiting' && q.tool === 'fim-de-turno' && (!dona || dona._aviso)) {
       const aberta = [...pr.questions.values()].find((x) => x.kind === 'waiting' && x.session === q.session && x.status === 'pending')
-      if (aberta) return send(res, 200, { ok: true, id: aberta.id, viewers: pr.clients.size })
+      if (aberta) {
+        logDecisao('descarte', dona ? 'turno-automatico' : 'sessao-desconhecida', aberta)
+        return send(res, 200, { ok: true, id: aberta.id, viewers: pr.clients.size })
+      }
     }
     if (kind === 'waiting') closeWaiting(b.project, pr, q.session, 'superseded') // uma por sessão
     pr.questions.set(q.id, q)
     questionIndex.set(q.id, { key: b.project, q })
+    logDecisao('publicacao', '', q)
+    armarPrazo(b.project, q)
+    if (PERSIST_KINDS.includes(kind)) savePending()
     broadcast(b.project, 'question', publicQuestion(q))
     return send(res, 200, { ok: true, id: q.id, viewers: pr.clients.size })
+  }
+
+  // V1-204 (#549): falhas de publicação que o plugin guardou enquanto o servidor não respondia. Só códigos curtos, sem texto.
+  if (m === 'POST' && p === '/api/decisoes/falhas') {
+    const b = await readBody(req)
+    if (!validKey(b.project)) return send(res, 400, { error: msg('geral.project-invalido') })
+    const codigo = (v) => (typeof v === 'string' && /^[a-z0-9._-]{1,40}$/i.test(v) ? v : '')
+    const falhas = Array.isArray(b.falhas) ? b.falhas.slice(0, 50) : []
+    for (const x of falhas) {
+      if (!x || typeof x !== 'object') continue
+      logDecisao('falha', codigo(x.motivo), { project: b.project, session: clip(String(b.session || ''), 80), kind: codigo(x.kind), tool: codigo(x.tool), tentativas: Number.isInteger(x.tentativas) ? x.tentativas : 0 }, Number.isFinite(x.ts) ? { falhaEm: x.ts } : {})
+    }
+    return send(res, 200, { ok: true })
   }
 
   const qm = p.match(/^\/api\/questions\/([A-Za-z0-9]+)$/)
   if (m === 'GET' && qm) {
     const ent = questionIndex.get(qm[1])
     if (!ent) return send(res, 404, { error: msg('pergunta.desconhecida') })
+    ent.q._consultada = true // V1-204 (#549): o plugin que perguntou está vivo
     const waitS = Math.min(Math.max(Number(url.searchParams.get('wait') || 0), 0), 25)
     if (ent.q.status === 'pending' && waitS > 0) {
       await new Promise((resolve) => {
@@ -1679,7 +1855,7 @@ async function route(req, res) {
       if (!text) return send(res, 400, { error: msg('pergunta.resposta-vazia') })
       ins = { id: newId('i'), project: ent.key, session: q.session, text: clip(text, 8000), status: 'queued', createdAt: Date.now() }
     }
-    closeQuestion(ent.key, q, source, answers)
+    closeQuestion(ent.key, q, source, answers, source === 'chat' && b.reason === 'prazo' ? 'prazo' : undefined)
     if (ins) { proj(ent.key).instructions.push(ins); broadcast(ent.key, 'instruction', ins) }
     return send(res, 200, { ok: true, accepted: true, status: q.status, answeredBy: source, ...(ins ? { instructionId: ins.id } : {}) })
   }
@@ -1716,7 +1892,9 @@ async function route(req, res) {
         }
       }
     }
-    const known = validKey(key) && session ? projects.get(key)?.sessions.has(session) === true : undefined
+    const sess = validKey(key) && session ? projects.get(key)?.sessions.get(session) : null
+    if (sess?._restored) sess._voltou = true // V1-204 (#549): o plugin da sessão está vivo (não muda o `known`)
+    const known = validKey(key) && session ? !!sess && !sess._restored : undefined // V1-204 (#549): o esboço de uma restaurada não conta: o plugin reenvia o session.start
     return send(res, 200, known === undefined ? { instructions: out } : { instructions: out, known, role: roleOf(key, session) }) // V1-16: o plugin percebe o rebaixamento feito pelo painel
   }
 
@@ -1962,10 +2140,10 @@ async function route(req, res) {
       vencerProposta(ent)
       if (pp.state !== 'pending') return send(res, 409, { error: msg('lancador.proposta-respondida') })
       const txt = (v) => (typeof v === 'string' ? v.trim() : '')
-      if (b.project !== pp.project || txt(b.name) !== pp.name || txt(b.prompt) !== pp.prompt || (b.model || null) !== pp.model || (b.effort || null) !== pp.effort) return send(res, 400, { error: msg('lancador.proposta-divergente') })
+      if (b.project !== pp.project || txt(b.name) !== pp.name || txt(b.prompt) !== pp.prompt || (b.model || null) !== pp.model || (b.effort || null) !== pp.effort || (b.papel && b.papel !== (pp.papel || 'lt'))) return send(res, 400, { error: msg('lancador.proposta-divergente') })
       pp.state = 'launching' // atômico: nada de await entre a conferência e a marca; o 2º clique leva 409
       let r
-      try { r = await lancarSessao({ project: pp.project, cwd: isDir(pp.cwd) ? pp.cwd : null, name: pp.name, prompt: pp.prompt, model: pp.model, effort: pp.effort }) } catch (e) { pp.state = 'pending'; throw e }
+      try { r = await lancarSessao({ project: pp.project, cwd: isDir(pp.cwd) ? pp.cwd : null, name: pp.name, prompt: pp.prompt, model: pp.model, effort: pp.effort, papel: pp.papel }) } catch (e) { pp.state = 'pending'; throw e }
       if (r.status !== 200) { pp.state = 'pending'; return send(res, r.status, r.body, r.headers) }
       pp.state = 'launched'; pp.sessionId = r.body.sessionId
       const L = lancadas.get(pp.sessionId)
@@ -1974,7 +2152,7 @@ async function route(req, res) {
       return send(res, 200, r.body)
     }
     if (!validKey(b.project)) return send(res, 400, { error: msg('geral.project-invalido') })
-    const r = await lancarSessao({ project: b.project, cwd: launchCwd(b.project), name: b.name, prompt: b.prompt, model: b.model, effort: b.effort })
+    const r = await lancarSessao({ project: b.project, cwd: launchCwd(b.project), name: b.name, prompt: b.prompt, model: b.model, effort: b.effort, papel: b.papel })
     return send(res, r.status, r.body, r.headers)
   }
 
@@ -2079,6 +2257,15 @@ async function route(req, res) {
     const { consentido, lendo, parcial } = uso.estado()
     return send(res, 200, { consentido, lendo, parcial, ...r })
   }
+  if (m === 'GET' && p === '/api/uso/tarefas') {
+    const c = consultaDasTarefas(url.searchParams)
+    if (!c) return send(res, 400, { error: msg('geral.corpo-invalido') })
+    const { limite, ...filtros } = c.q // o corte é depois do custo, para o resumo contar todas as tarefas
+    const r = await uso.tarefas({ ...filtros, limite: Infinity }, contextoDasTarefas())
+    if (!r) return send(res, 500, uso.estado())
+    const { consentido, lendo, parcial } = uso.estado()
+    return send(res, 200, comCusto({ consentido, lendo, parcial, ...r }, carregarPrecos(DIR), tetoDeLinhas(limite))) // #490: custo estimado
+  }
   // Consentir e apagar são do usuário: só o clique no navegador (um agente com o token leva 403).
   if (m === 'POST' && p === '/api/uso/consentimento') {
     if (!cliqueDoNavegador(req)) return send(res, 403, { error: msg('lancador.so-navegador') })
@@ -2116,6 +2303,7 @@ server.on('error', (e) => {
   process.exit(e.code === 'EADDRINUSE' ? 2 : 1)
 })
 server.listen(PORT, HOST, () => {
+  restaurarPendentes() // V1-204 (#549): só a instância que abriu a porta mexe nos arquivos
   console.log(termo('term.ouvindo', { host: HOST, porta: PORT, arquivo: TOKEN_FILE }))
   uso.iniciar()
 })
