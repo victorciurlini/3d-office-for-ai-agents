@@ -6,6 +6,7 @@ import path from 'node:path'
 import os from 'node:os'
 import crypto from 'node:crypto'
 import { execFile as nodeExecFile } from 'node:child_process'
+import { chaveLocal } from './colunas.mjs'
 import { faltasParaMover, mensagemRecusaMsg } from './regra-board.mjs'
 import { Msg, msg, detalhe, cortar, expandir, campos, restaurar } from './mensagens.mjs'
 import { termo as tl, lista as listar, descrever } from './idioma.mjs'
@@ -78,6 +79,14 @@ const ASSIGNEES = 'assignees(first:10){nodes{login}}' // K10
 const FV_FIELD = 'field{... on ProjectV2FieldCommon{id name}}'
 const ITEM_FIELDS = `id type isArchived fieldValues(first:20){nodes{__typename ... on ProjectV2ItemFieldSingleSelectValue{name optionId ${FV_FIELD}} ... on ProjectV2ItemFieldTextValue{text ${FV_FIELD}}}} content{__typename ... on Issue{id number title url state stateReason repository{nameWithOwner} ${LABELS} ${ASSIGNEES} closedByPullRequestsReferences(first:5,includeClosedPrs:true){nodes{number state merged isDraft url}}} ... on PullRequest{id number title url state merged isDraft repository{nameWithOwner} ${LABELS} ${ASSIGNEES}} ... on DraftIssue{id title}}`
 const Q_ITEMS = `query EscProjectItems($id:ID!,$after:String){node(id:$id){... on ProjectV2{id title url fields(first:50){nodes{__typename ... on ProjectV2FieldCommon{id name dataType} ... on ProjectV2SingleSelectField{options{id name}}}} items(first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{${ITEM_FIELDS}}}}}${RL}}`
+// #493: trocas de coluna (e saídas do Project) das issues/PRs pedidas, uma consulta para até HIST_LOTE cards; só hora, colunas e o Project
+const HIST_LOTE = 25
+const HIST_PAGINAS = 10
+const HIST_EVENTO = 'createdAt project{id number}'
+const qHistorico = (n) => `query EscColumnHistory(${Array.from({ length: n }, (_, i) => `$o${i}:String!,$r${i}:String!,$n${i}:Int!,$a${i}:String`).join(',')}){${Array.from({ length: n }, (_, i) => {
+  const linha = `timelineItems(first:100,after:$a${i},itemTypes:[PROJECT_V2_ITEM_STATUS_CHANGED_EVENT,REMOVED_FROM_PROJECT_V2_EVENT]){pageInfo{hasNextPage endCursor} nodes{__typename ... on ProjectV2ItemStatusChangedEvent{${HIST_EVENTO} previousStatus status} ... on RemovedFromProjectV2Event{${HIST_EVENTO}}}}`
+  return `c${i}:repository(owner:$o${i},name:$r${i}){issueOrPullRequest(number:$n${i}){__typename ... on Issue{${linha}} ... on PullRequest{${linha}}}}`
+}).join(' ')} ${RL}}`
 const Q_ITEM = `query EscItem($id:ID!){node(id:$id){... on ProjectV2Item{${ITEM_FIELDS}}}${RL}}`
 // K10: comentários da issue/PR (o de histórico é achado pelo marcador); o K11 estende com body e comentários recentes
 const COMMENT_NODES = 'pageInfo{hasNextPage endCursor} nodes{url body createdAt author{login}}'
@@ -305,6 +314,14 @@ function sanitizeLocal(c) {
   }
 }
 
+// #493: `base` do PUT local = { key: coluna } que a aba tinha antes; navegador antigo não manda (null).
+function baseLocal(v) {
+  if (!isObj(v)) return null
+  const o = Object.create(null)
+  for (const [k, c] of Object.entries(v).slice(0, MAX_LOCAL)) { const s = sanitizeLocal({ key: k, column: c }); if (s) o[s.key] = s.column }
+  return o
+}
+
 // K5: nome mostrado no Agente: corta em 40, tira o separador, quebras de linha e espaços extras.
 export function cleanAgentName(name) {
   const t = String(name ?? '').replace(/[·\r\n\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40).trim()
@@ -330,6 +347,20 @@ class GhError extends Error {
 }
 
 const hhmm = (ms) => { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') }
+
+// ---------- K5: vínculos sessão -> cards (#559) ----------
+export const MAX_CARDS_SESSAO = 20
+// Lista por sessão a partir do arquivo (ou da memória). Arquivo antigo (`sessionCard`: uma string por sessão) vira lista de 1.
+function lerVinculos(f) {
+  const novo = f && f.sessionCards && typeof f.sessionCards === 'object'
+  const origem = novo ? f.sessionCards : f && f.sessionCard
+  if (!origem || typeof origem !== 'object') return {}
+  return Object.fromEntries(Object.entries(origem)
+    .map(([sid, v]) => [sid, [...new Set((novo ? (Array.isArray(v) ? v : []) : [v]).filter((k) => typeof k === 'string' && k))].slice(-MAX_CARDS_SESSAO)])
+    .filter(([, ks]) => ks.length))
+}
+// `sessionCard` derivado (clientes antigos): o card mais recente de cada sessão.
+const principais = (cards) => Object.fromEntries(Object.entries(cards).map(([sid, ks]) => [sid, ks[ks.length - 1]]))
 
 // ---------- K7: movimento com a sessão (lógica pura; ver docs/KANBAN-GITHUB.md §17) ----------
 export const COL_ORDER = { backlog: 0, todo: 1, in_progress: 2, review: 3, done: 4 } // 'other' fica de fora: nunca é tocado
@@ -441,7 +472,8 @@ export function createGithubSync(opts) {
 
   // K6: offline e ratelimit sobrevivem ao reinício (com o horário em que o servidor pode voltar a chamar o GitHub)
   const savedState = (b) => ((b.status === 'offline' || b.status === 'ratelimit') && bound(b) ? { status: b.status, ...campos('message', b.message || null), resetAt: b.waitUntil || 0 } : null)
-  const fileData = (b) => ({ v: 1, key: b.key, binding: b.binding, fields: b.fields, columnMap: b.columnMap, statusOptions: b.statusOptions, papelOptions: b.papelOptions, hidden: b.hidden, lastSyncAt: b.lastSyncAt, cards: b.cards, localCards: b.localCards, sessionCard: b.sessionCard, mergedSeen: b.mergedSeen, retained: b.retained, outbox: b.outbox, ...(b.descarte ? { descarte: b.descarte } : {}), ...(b.duvida ? { duvida: true } : {}), state: savedState(b) })
+  // V1-212 (#559): `sessionCards` é a lista por sessão (ordem de vinculação); `sessionCard` segue gravado, derivado, para versões antigas.
+  const fileData = (b) => ({ v: 1, key: b.key, binding: b.binding, fields: b.fields, columnMap: b.columnMap, statusOptions: b.statusOptions, papelOptions: b.papelOptions, hidden: b.hidden, lastSyncAt: b.lastSyncAt, cards: b.cards, localCards: b.localCards, sessionCards: b.sessionCards, sessionCard: principais(b.sessionCards), mergedSeen: b.mergedSeen, retained: b.retained, outbox: b.outbox, ...(b.descarte ? { descarte: b.descarte } : {}), ...(b.duvida ? { duvida: true } : {}), state: savedState(b) })
   const sigOf = (b) => JSON.stringify({ ...fileData(b), lastSyncAt: 0 })
   function persist(b) {
     const sig = sigOf(b)
@@ -467,7 +499,7 @@ export function createGithubSync(opts) {
       columnMap: ok && isObj(f.columnMap) ? f.columnMap : {}, papelOptions: ok ? arr(f.papelOptions) : [], statusOptions: ok ? arr(f.statusOptions) : [], hidden: ok && isObj(f.hidden) ? f.hidden : {},
       lastSyncAt: ok && typeof f.lastSyncAt === 'number' ? f.lastSyncAt : null,
       cards: ok ? arr(f.cards) : [], localCards: ok ? arr(f.localCards) : [],
-      sessionCard: ok && isObj(f.sessionCard) ? f.sessionCard : {}, mergedSeen: ok && isObj(f.mergedSeen) ? f.mergedSeen : {},
+      sessionCards: ok ? lerVinculos(f) : {}, mergedSeen: ok && isObj(f.mergedSeen) ? f.mergedSeen : {},
       retained: ok && isObj(f.retained) ? Object.fromEntries(Object.keys(f.retained).filter((k) => f.retained[k] === true).map((k) => [k, true])) : {}, // K7: cards que saíram de Review para trás
       source: 'local', status: 'syncing', message: null, nextSyncAt: null, readOnly: false, truncated: false,
       choices: [], choiceInfo: [], pendingOps: new Map(), mergeQueue: new Map(), confirmTimer: null,
@@ -506,7 +538,7 @@ export function createGithubSync(opts) {
       readOnly: b.readOnly, github: gh, choices: b.status === 'choose' ? b.choices : [], truncated: b.truncated,
       papelOptions: bound(b) ? b.papelOptions.map((o) => o.name) : [],
       columns: bound(b) ? columnsOf(b.statusOptions, b.columnMap) : [], // K9
-      sessionCard: bound(b) ? { ...b.sessionCard } : {}, outbox: b.outbox.length,
+      sessionCard: bound(b) ? principais(b.sessionCards) : {}, sessionCards: bound(b) ? lerVinculos(b) : {}, outbox: b.outbox.length,
       autoMove: !!b.autoMove,
       cards: (b.source === 'github' ? b.cards : b.localCards).map((c) => dec(b, c)),
     }
@@ -653,7 +685,7 @@ export function createGithubSync(opts) {
   function bindGithub(b, binding) {
     clearGitRetry(b); b.gitTries = 0
     const changed = !b.binding || b.binding.projectId !== binding.projectId
-    if (changed) { b.cards = []; b.fields = null; b.columnMap = {}; b.fullNext = true; b.lastSyncAt = null; b.sessionCard = {}; b.retained = {} }
+    if (changed) { b.cards = []; b.fields = null; b.columnMap = {}; b.fullNext = true; b.lastSyncAt = null; b.sessionCards = {}; b.retained = {} }
     b.binding = binding
     // #451: a fila offline é do Project em que a alteração foi feita; ao vincular outro, o que é dele não vai junto
     const fora = b.outbox.filter((i) => i.projectId && i.projectId !== binding.projectId)
@@ -876,7 +908,10 @@ export function createGithubSync(opts) {
       for (const k of Object.keys(b.hidden)) if (!keys.has(k)) delete b.hidden[k]
       for (const k of Object.keys(b.mergedSeen)) if (!keys.has(k)) delete b.mergedSeen[k]
       for (const k of Object.keys(b.retained)) if (!keys.has(k)) delete b.retained[k] // K7: card que saiu do quadro deixa de ser retido
-      for (const [sid, k] of Object.entries(b.sessionCard)) if (!keys.has(k)) delete b.sessionCard[sid], orphanLinks.push(sid)
+      for (const [sid, ks] of Object.entries(b.sessionCards)) {
+        const saiu = ks.filter((k) => !keys.has(k))
+        if (saiu.length) { gravarVinculos(b, sid, ks.filter((k) => keys.has(k))); orphanLinks.push({ sessionId: sid, prevKey: saiu[saiu.length - 1] }) }
+      }
     }
     b.cards = next; b.truncated = truncated; b.readOnly = readOnly
     b.lastSyncAt = now(); b.backoffN = 0; b.waitUntil = 0
@@ -888,7 +923,7 @@ export function createGithubSync(opts) {
       if (Number.isFinite(reset) && reset + 1000 > now()) b.waitUntil = reset + 1000
     }
     persist(b) // mergedSeen já está em disco antes de qualquer escrita automática
-    for (const sid of orphanLinks) emitLink(b, { sessionId: sid, key: null, by: 'office' })
+    for (const o of orphanLinks) emitLink(b, { ...o, by: 'office' })
     schedule(b)
     for (const op of mergeOps) { op.marca = marca(b); startOp(b, op); enqueue(b, () => writeStep(b, op)) }
     if (b.status === 'ok' && !b.readOnly) replayOutbox(b)
@@ -1090,7 +1125,7 @@ export function createGithubSync(opts) {
         return emitAck(b, op, { ok: true, card: dec(b, cur) })
       }
       if (op.origin === 'link') { // K5: só escreve se o vínculo ainda vale; o Papel só se estiver vazio; o Agente só se mudou
-        if (b.sessionCard[op.sessionId] !== op.key) return
+        if (!cardsDe(b, op.sessionId).includes(op.key)) return
         if (op.field === 'role' && cur.roleName) return
         if (op.field === 'agent' && cur.agent === op.value) return
       }
@@ -1219,16 +1254,23 @@ export function createGithubSync(opts) {
     return { op }
   }
 
-  // ----- K5: vínculo card <-> sessão (manual) -----
-  const emitLink = (b, d) => { try { bcast(b.key, 'board.link', { project: b.key, prevKey: null, prevSessionId: null, by: 'office', ...d }) } catch {} }
+  // ----- K5: vínculo card <-> sessão (V1-212, #559: vários cards por sessão) -----
+  const cardsDe = (b, sid) => (Object.hasOwn(b.sessionCards, sid) ? b.sessionCards[sid] : [])
+  function gravarVinculos(b, sid, keys) { if (keys.length) b.sessionCards[sid] = keys; else delete b.sessionCards[sid] }
+  // `key` é o card principal (o mais recente) da sessão depois da mudança e `keys` a lista inteira; `prevKey` é o card que saiu dela.
+  const emitLink = (b, d) => {
+    const keys = [...cardsDe(b, d.sessionId)]
+    try { bcast(b.key, 'board.link', { project: b.key, key: keys.at(-1) || null, keys, prevKey: null, prevSessionId: null, by: 'office', ...d }) } catch {}
+  }
 
-  // Desvincula a sessão ligada a um card (usado pelo merge do K4).
+  // Tira um card (usado pelo merge do K4) de quem o tem; os outros cards da sessão ficam.
   function unlinkCard(b, key, by) {
-    const sid = Object.keys(b.sessionCard).find((s) => b.sessionCard[s] === key)
-    if (!sid) return
-    delete b.sessionCard[sid]
-    persist(b)
-    emitLink(b, { sessionId: sid, key: null, prevKey: key, by })
+    for (const sid of Object.keys(b.sessionCards)) {
+      if (!b.sessionCards[sid].includes(key)) continue
+      gravarVinculos(b, sid, b.sessionCards[sid].filter((k) => k !== key))
+      persist(b)
+      emitLink(b, { sessionId: sid, prevKey: key, by })
+    }
   }
 
   // Valida e aplica. Devolve { code, error } ou { ok, key, number, title }.
@@ -1240,10 +1282,11 @@ export function createGithubSync(opts) {
     const b = getBoard(pk)
     if (!bound(b)) return { code: 409, error: msg('kanban.quadro-nao-ligado') }
     if (b.readOnly) return { code: 403, error: b.message || MSG.readOnly }
-    const by = body.by === 'command' ? 'command' : 'office'
+    const by = body.by === 'command' || body.by === 'auto' ? body.by : 'office'
     const sess = ((info(pk).sessions) || []).find((x) => x.id === sid)
-    const unlink = body.key === null
-    if (unlink && Object.hasOwn(b.sessionCard, sid)) { /* desvincular vale mesmo com a sessão já encerrada (órfão) */ }
+    const unlink = body.key === null // limpa todos
+    const remove = !unlink && body.remove === true // tira um só
+    if ((unlink || remove) && Object.hasOwn(b.sessionCards, sid)) { /* desvincular vale mesmo com a sessão já encerrada (órfão) */ }
     else if (!sess || sess.ended) return { code: 404, error: msg('sessao.desconhecida-ou-encerrada') }
     let card = null
     if (!unlink) {
@@ -1251,31 +1294,51 @@ export function createGithubSync(opts) {
       else if (body.number !== undefined && body.number !== null) {
         const n = Number(body.number)
         if (!Number.isInteger(n) || n < 1) return { code: 400, error: msg('kanban.number-invalido') }
+        // #559: `card-log --repo dono/outro` é o card de outro repositório: nunca vincula o de mesmo número deste quadro
         const repo = b.binding.repo ? `${b.binding.owner}/${b.binding.repo}`.toLowerCase() : null
-        const hit = b.cards.filter((c) => c.number === n && (!repo || !c.repo || c.repo.toLowerCase() === repo))
-        card = hit.find((c) => c.type === 'ISSUE') || hit.find((c) => c.type === 'PULL_REQUEST') || null
+        const outroRepo = repo && typeof body.repo === 'string' && body.repo.toLowerCase() !== repo
+        card = outroRepo ? null : cardDoNumero(b, n)
         if (!card) return { code: 404, error: msg('kanban.card-nao-achei', { n }) }
       } else return { code: 400, error: msg('kanban.informe-key-number') }
       if (!card) return { code: 404, error: msg('kanban.card-nao-encontrado') }
     }
-    const prevKey = (Object.hasOwn(b.sessionCard, sid) && b.sessionCard[sid]) || null
+    const antes = [...cardsDe(b, sid)]
     if (unlink) {
-      if (prevKey) { delete b.sessionCard[sid]; persist(b); emitLink(b, { sessionId: sid, key: null, prevKey, by }) }
-      return { ok: true, key: null }
+      if (antes.length) { delete b.sessionCards[sid]; persist(b); emitLink(b, { sessionId: sid, prevKey: antes.at(-1), by }) }
+      return { ok: true, key: null, keys: [] }
     }
-    // o último vence: quem tinha este card perde o vínculo
+    const dados = { number: card.number, title: card.title, ...(card.titleCode ? { titleCode: card.titleCode } : {}) }
+    if (remove) {
+      const removed = antes.includes(card.key)
+      if (removed) { gravarVinculos(b, sid, antes.filter((k) => k !== card.key)); persist(b); emitLink(b, { sessionId: sid, prevKey: card.key, by }) }
+      const keys = [...cardsDe(b, sid)]
+      return { ok: true, key: keys.at(-1) || null, keys, removed, ...dados }
+    }
+    // um card é de uma sessão só, e o último vence: quem o tinha perde esse card (os outros ficam)
     let prevSessionId = null
-    for (const [s2, k2] of Object.entries(b.sessionCard)) if (k2 === card.key && s2 !== sid) { prevSessionId = s2; delete b.sessionCard[s2] }
-    const changed = prevKey !== card.key || !!prevSessionId
-    b.sessionCard[sid] = card.key
+    for (const s2 of Object.keys(b.sessionCards)) {
+      if (s2 === sid || !b.sessionCards[s2].includes(card.key)) continue
+      prevSessionId = s2
+      gravarVinculos(b, s2, b.sessionCards[s2].filter((k) => k !== card.key))
+    }
+    const changed = antes.at(-1) !== card.key || !!prevSessionId
+    gravarVinculos(b, sid, [...antes.filter((k) => k !== card.key), card.key].slice(-MAX_CARDS_SESSAO))
     persist(b)
-    if (changed) emitLink(b, { sessionId: sid, key: card.key, prevKey: prevKey === card.key ? null : prevKey, prevSessionId, by })
+    if (changed) emitLink(b, { sessionId: sid, prevSessionId, ...(prevSessionId ? { prevSessionKeys: [...cardsDe(b, prevSessionId)] } : {}), by })
+    const resposta = { ok: true, key: card.key, keys: [...cardsDe(b, sid)], ...dados }
+    if (by === 'auto') return resposta // #559: o vínculo automático não grava nada no GitHub
     // espelho no GitHub: Agente "<Nome> · <id6>"; Papel Líder só se vazio (pelo passo de escrita do K3)
     const text = formatAgentText(body.name, sid)
     if (text && b.fields && b.fields.agenteId) queueLinkWrite(b, { key: card.key, field: 'agent', value: text, sessionId: sid })
     const lider = b.papelOptions.find((o) => norm(o.name) === 'lider')
     if (lider && b.fields && b.fields.papelId && !card.roleName) queueLinkWrite(b, { key: card.key, field: 'role', value: lider.name, optionId: lider.id, optionName: lider.name, sessionId: sid })
-    return { ok: true, key: card.key, number: card.number, title: card.title, ...(card.titleCode ? { titleCode: card.titleCode } : {}) }
+    return resposta
+  }
+  // ISSUE antes de PR, só do repositório ligado ao quadro
+  function cardDoNumero(b, n) {
+    const repo = b.binding && b.binding.repo ? `${b.binding.owner}/${b.binding.repo}`.toLowerCase() : null
+    const hit = b.cards.filter((c) => c.number === n && (!repo || !c.repo || c.repo.toLowerCase() === repo))
+    return hit.find((c) => c.type === 'ISSUE') || hit.find((c) => c.type === 'PULL_REQUEST') || null
   }
   function queueLinkWrite(b, part) {
     const op = { opId: 'link-' + crypto.randomBytes(5).toString('hex'), expected: null, origin: 'link', marca: marca(b), ...part }
@@ -1472,15 +1535,15 @@ export function createGithubSync(opts) {
 
   // Depois de cada poll: retira sugestões velhas e procura PR aberto (não draft) nos cards vinculados.
   function k7AfterPoll(b, items) {
-    if (!b.sugg.size && !Object.keys(b.sessionCard).length) return
+    if (!b.sugg.size && !Object.keys(b.sessionCards).length) return
     const draft = new Set((items || []).filter((i) => i && i.type === 'PULL_REQUEST' && i.content && i.content.isDraft).map((i) => 'gh:' + i.id))
     for (const s of [...b.sugg.values()]) {
       const card = b.cards.find((c) => c.key === s.key)
-      if (s.kind === 'link') { if (!card || b.sessionCard[s.sessionId] || !liveSession(b, s.sessionId)) k7Withdraw(b, s); continue }
+      if (s.kind === 'link') { if (!card || cardsDe(b, s.sessionId).length || !liveSession(b, s.sessionId)) k7Withdraw(b, s); continue }
       const co = card && Object.hasOwn(COL_ORDER, card.column) ? COL_ORDER[card.column] : null
-      if (co === null || co >= COL_ORDER[s.toColumn] || b.sessionCard[s.sessionId] !== s.key || !liveSession(b, s.sessionId)) k7Withdraw(b, s)
+      if (co === null || co >= COL_ORDER[s.toColumn] || !cardsDe(b, s.sessionId).includes(s.key) || !liveSession(b, s.sessionId)) k7Withdraw(b, s)
     }
-    for (const [sid, key] of Object.entries(b.sessionCard)) {
+    for (const [sid, key] of Object.entries(b.sessionCards).flatMap(([s, ks]) => ks.map((k) => [s, k]))) {
       const card = b.cards.find((c) => c.key === key)
       if (!card || card.merged || !liveSession(b, sid)) continue
       let pr = null
@@ -1494,16 +1557,14 @@ export function createGithubSync(opts) {
   async function k7Branch(b, sid, force) {
     try {
       const cwd = b.sessCwd.get(sid)
-      if (!cwd || isSpareCwd(cwd) || b.sessionCard[sid] || !b.cards.length) return
+      if (!cwd || isSpareCwd(cwd) || cardsDe(b, sid).length || !b.cards.length) return
       if (!force && now() - (b.branchAt.get(sid) || -Infinity) < BRANCH_EVERY_MS) return
       b.branchAt.set(sid, now())
       const branch = (await run(GIT_BIN, ['-C', cwd, 'rev-parse', '--abbrev-ref', 'HEAD'])).trim()
       const n = branchCardNumber(branch)
-      if (!n || stopped || b.sessionCard[sid] || !liveSession(b, sid)) return
-      const repo = b.binding && b.binding.repo ? `${b.binding.owner}/${b.binding.repo}`.toLowerCase() : null
-      const hit = b.cards.filter((c) => c.number === n && (!repo || !c.repo || c.repo.toLowerCase() === repo))
-      const card = hit.find((c) => c.type === 'ISSUE') || hit.find((c) => c.type === 'PULL_REQUEST')
-      if (!card || Object.values(b.sessionCard).includes(card.key)) return // só no quadro em cache; card já vinculado a outra sessão não é roubado
+      if (!n || stopped || cardsDe(b, sid).length || !liveSession(b, sid)) return
+      const card = cardDoNumero(b, n)
+      if (!card || Object.values(b.sessionCards).some((ks) => ks.includes(card.key))) return // só no quadro em cache; card já vinculado a outra sessão não é roubado
       k7Offer(b, { kind: 'link', key: card.key, number: card.number, sessionId: sid, reason: msg('kanban.k7-branch', { branch }) })
     } catch { /* sem git, sem pasta, detached: nada a sugerir */ }
   }
@@ -1522,9 +1583,8 @@ export function createGithubSync(opts) {
     if (typeof e.cwd === 'string' && e.cwd) b.sessCwd.set(sid, clip(e.cwd, 400))
     if (e.type === 'session.start') { k7Branch(b, sid, true); return }
     if (e.type !== 'prompt' && e.type !== 'tool.start') return
-    const ck = b.sessionCard[sid]
-    const card = ck ? b.cards.find((c) => c.key === ck) : null
-    if (card) k7Evaluate(b, card, 'work', null, sid)
+    const cards = cardsDe(b, sid).map((ck) => b.cards.find((c) => c.key === ck)).filter(Boolean)
+    if (cards.length) for (const card of cards) k7Evaluate(b, card, 'work', null, sid)
     else k7Branch(b, sid, false)
   }
 
@@ -1548,7 +1608,7 @@ export function createGithubSync(opts) {
       const r = acceptLink({ project: pk, sessionId: s.sessionId, key: s.key, by: 'office' })
       return r.error ? r : { ok: true, accepted: true, key: r.key }
     }
-    if (b.sessionCard[s.sessionId] !== s.key) return { code: 409, error: msg('kanban.sessao-desvinculada') }
+    if (!cardsDe(b, s.sessionId).includes(s.key)) return { code: 409, error: msg('kanban.sessao-desvinculada') }
     const co = Object.hasOwn(COL_ORDER, card.column) ? COL_ORDER[card.column] : null
     if (co === null || co >= COL_ORDER[s.toColumn]) return { code: 409, error: COL_LABEL[card.column] ? msg('kanban.card-ja-em', { coluna: COL_LABEL[card.column] }) : msg('kanban.card-ja-em-outra') }
     if (b.pendingOps.has(card.key)) return { code: 409, error: msg('kanban.card-sincronizando') }
@@ -1836,7 +1896,9 @@ export function createGithubSync(opts) {
       const b = getBoard(key)
       if (b.source !== 'local') { send(res, 409, { error: msg('kanban.quadro-e-github') }); return true }
       const seen = new Set()
+      const anterior = b.localCards
       b.localCards = body.cards.slice(0, MAX_LOCAL).map(sanitizeLocal).filter((c) => c && !seen.has(c.key) && seen.add(c.key))
+      if (opts.aoGravarLocal) { try { opts.aoGravarLocal(key, anterior, b.localCards, baseLocal(body.base)) } catch {} } // #493: sem GitHub; falhar aqui não impede de salvar o quadro
       persist(b)
       send(res, 200, { ok: true, count: b.localCards.length }); return true
     }
@@ -1864,7 +1926,7 @@ export function createGithubSync(opts) {
       if (!key) { send(res, 400, { error: msg('geral.project-invalido') }); return true }
       const b = getBoard(key)
       const dropped = b.outbox.length
-      b.outbox = []; b.sessionCard = {}; b.restore = null
+      b.outbox = []; b.sessionCards = {}; b.restore = null
       for (const s of [...b.sugg.values()]) k7Withdraw(b, s) // K7: sugestões abertas deixam de valer
       setProjectEntry(key, { local: true })
       b.escolhas++
@@ -1915,19 +1977,87 @@ export function createGithubSync(opts) {
     return true
   }
 
-  // V1-38 (#215): card vinculado à sessão (/card <N>), ou null. Só leitura; sem GitHub e sem criar quadro novo no disco.
+  // V1-38 (#215): cards vinculados à sessão, ou null. `key`/`number` são os do card principal (o mais recente) e `todos`, a lista em
+  // ordem de vinculação (#559). Só leitura; sem GitHub e sem criar quadro novo no disco.
   function cardOfSession(key, sid) {
     if (!validKey(key) || typeof sid !== 'string') return null
     const b = getBoard(key)
-    if (!bound(b) || !Object.hasOwn(b.sessionCard, sid)) return null
-    const ck = b.sessionCard[sid]
-    const card = b.cards.find((c) => c.key === ck)
-    return { key: ck, number: card && Number.isInteger(card.number) ? card.number : null }
+    if (!bound(b) || !cardsDe(b, sid).length) return null
+    const todos = cardsDe(b, sid).map((ck) => {
+      const card = b.cards.find((c) => c.key === ck)
+      return { key: ck, number: card && Number.isInteger(card.number) ? card.number : null }
+    })
+    return { ...todos.at(-1), todos }
+  }
+
+  // #559: o card de número `n` no quadro do projeto, ou null (card de sub-agente lido da descrição, do prompt ou do branch).
+  function cardByNumber(key, n) {
+    if (!validKey(key) || !Number.isInteger(n)) return null
+    const b = getBoard(key)
+    const card = bound(b) ? cardDoNumero(b, n) : null
+    return card ? { key: card.key, number: card.number } : null
+  }
+
+  // ----- #493: histórico de colunas para o painel de custo -----
+  // Só chamado pela rota do painel, com consentimento. A consulta periódica do quadro não passa por aqui.
+  let histEspera = 0
+  // pedidos: [{ chave, quadro, owner, repo, numero, projectId, projectNumber }] -> Map(chave -> [[ms, de, para]] | null se não deu para ler)
+  async function buscarHistorico(pedidos) {
+    const prontos = new Map(pedidos.map((p) => [p.chave, null]))
+    const emEspera = (p) => { const b = boards.get(p.quadro); return !!b && b.status === 'ratelimit' && b.waitUntil > now() }
+    let fila = pedidos.filter((p) => !emEspera(p)).map((p) => ({ p, after: null, paginas: 0, eventos: [] }))
+    while (fila.length && !OFF && !stopped && histEspera <= now()) {
+      const lote = fila.splice(0, HIST_LOTE), vars = {}
+      lote.forEach(({ p, after }, i) => Object.assign(vars, { ['o' + i]: p.owner, ['r' + i]: p.repo, ['n' + i]: p.numero, ['a' + i]: after }))
+      let data
+      try { data = (await gql('EscColumnHistory', qHistorico(lote.length), vars)).data } catch (e) {
+        if (e.kind === 'ratelimit') histEspera = now() + (e.retryS || 60) * 1000
+        break // o que não foi lido fica "sem dado"; não insiste
+      }
+      const resta = data.rateLimit
+      if (resta && Number(resta.remaining) < RATE_LOW) histEspera = Math.min(Date.parse(resta.resetAt) || 0, now() + 3600000)
+      lote.forEach((x, i) => {
+        const t = data['c' + i]?.issueOrPullRequest?.timelineItems
+        if (!t || !Array.isArray(t.nodes) || t.nodes.some((n) => !n)) return // parte ilegível não vira histórico incompleto
+        for (const n of t.nodes) {
+          if (!n.project || n.project.number !== x.p.projectNumber || (n.project.id && n.project.id !== x.p.projectId)) continue
+          x.eventos.push([Date.parse(n.createdAt), n.previousStatus || null, n.__typename === 'RemovedFromProjectV2Event' ? null : n.status || null])
+        }
+        if (!t.pageInfo?.hasNextPage) prontos.set(x.p.chave, x.eventos)
+        else if (++x.paginas < HIST_PAGINAS) { x.after = t.pageInfo.endCursor; fila.push(x) }
+      })
+    }
+    return prontos
+  }
+
+  // Quadro conhecido -> onde está o histórico do card de número N. Só leitura, sem GitHub.
+  function quadrosDoHistorico() {
+    return quadrosLidos().map(({ key, b, meus, github }) => ({
+      caminhos: cwdsDe(key), github,
+      alvo(numero) {
+        if (!github) {
+          // o card local não tem número: vale o id igual ao número ou um só card com "#N" no título (lido na hora, nunca gravado)
+          const no = new RegExp(`(?<![\\p{L}\\p{N}_#])#${numero}(?![\\p{L}\\p{N}_])`, 'u')
+          const l = b.localCards.filter((c) => isObj(c) && c.key === 'local:' + numero)
+          const c = l.length ? l : b.localCards.filter((x) => isObj(x) && no.test(String(x.title)))
+          return c.length === 1 ? { chave: chaveLocal(key, c[0].key) } : null
+        }
+        const c = meus.find((x) => x.number === numero && x.type === 'ISSUE') || meus.find((x) => x.number === numero)
+        if (!c) return b.lastSyncAt ? null : { semDado: true }
+        const [owner, repo] = (c.repo || `${b.binding.owner}/${b.binding.repo || ''}`).split('/')
+        if (!owner || !repo) return { semDado: true }
+        const slugDe = (nome) => {
+          const o = b.statusOptions.find((x) => norm(x.name) === norm(nome)) // coluna renomeada no Project, mas conhecida pelo id
+          return o ? mapColumn(o.id, o.name, b.columnMap) : slugForName(nome)
+        }
+        return { chave: c.key, coluna: `${c.column}|${c.statusName || ''}`, slugDe, busca: { quadro: key, owner, repo, numero, projectId: b.binding.projectId, projectNumber: b.binding.projectNumber } }
+      },
+    }))
   }
 
   // #489: o que se sabe de cada projeto, para a consulta de tarefas do uso de tokens. Só leitura: não cria quadro,
   // não grava, não agenda sincronização e não chama o GitHub.
-  function quadrosConhecidos() {
+  function quadrosLidos() {
     const cwds = readJson(cwdsFile)
     let gravados = []
     try { gravados = fs.readdirSync(boardsDir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)) } catch {}
@@ -1938,18 +2068,28 @@ export function createGithubSync(opts) {
         const f = readJson(path.join(boardsDir, key + '.json'))
         const ok = isObj(f) && f.v === 1
         const binding = ok && isObj(f.binding) ? f.binding : null
-        b = { source: binding ? 'github' : 'local', binding, cards: ok && Array.isArray(f.cards) ? f.cards : [], sessionCard: ok && isObj(f.sessionCard) ? f.sessionCard : {} }
+        b = { source: binding ? 'github' : 'local', binding, cards: ok && Array.isArray(f.cards) ? f.cards : [], sessionCards: ok ? lerVinculos(f) : {}, localCards: ok && Array.isArray(f.localCards) ? f.localCards : [], statusOptions: ok && Array.isArray(f.statusOptions) ? f.statusOptions : [], columnMap: ok && isObj(f.columnMap) ? f.columnMap : {}, lastSyncAt: ok && f.lastSyncAt || null }
       }
       const github = bound(b)
       const repo = github && b.binding.repo ? `${b.binding.owner}/${b.binding.repo}`.toLowerCase() : null
       const meus = github ? b.cards.filter((c) => isObj(c) && Number.isInteger(c.number) && (!repo || !c.repo || c.repo.toLowerCase() === repo)) : []
+      return { key, b, meus, github }
+    })
+  }
+  function quadrosConhecidos() {
+    return quadrosLidos().map(({ key, b, meus, github }) => {
       const cards = new Map()
       for (const c of meus) if (!cards.has(c.number) || c.type === 'ISSUE') cards.set(c.number, { numero: c.number, titulo: c.title ?? null, coluna: c.column ?? null })
-      const vinculos = {}
-      for (const [sid, ck] of github ? Object.entries(b.sessionCard) : []) { const c = meus.find((x) => x.key === ck); if (c) vinculos[sid] = c.number }
-      return { caminhos: cwdsDe(key), github, cards: [...cards.values()], vinculos }
+      // #559: vale o card mais recente; `multiplos` marca as sessões com mais de um (o custo delas sem pista é estimativa)
+      const vinculos = {}, multiplos = {}
+      for (const [sid, ks] of github ? Object.entries(b.sessionCards) : []) {
+        const ns = ks.map((ck) => meus.find((x) => x.key === ck)?.number).filter((n) => n !== undefined)
+        if (ns.length) vinculos[sid] = ns.at(-1)
+        if (ns.length > 1) multiplos[sid] = true
+      }
+      return { caminhos: cwdsDe(key), github, cards: [...cards.values()], vinculos, ...(Object.keys(multiplos).length ? { multiplos } : {}) }
     })
   }
 
-  return { snapshot, touch, noteCwd, viewerChanged, refresh, whenIdle, route, stop, sessionEvent, pendingSuggestions, cardOfSession, quadrosConhecidos }
+  return { snapshot, touch, noteCwd, viewerChanged, refresh, whenIdle, route, stop, sessionEvent, pendingSuggestions, cardOfSession, cardByNumber, quadrosConhecidos, quadrosDoHistorico, buscarHistorico }
 }

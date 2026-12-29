@@ -8,6 +8,7 @@ import crypto from 'node:crypto'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { acharRegras } from './segredos.mjs'
 import { branchCardNumber } from './github-sync.mjs'
+import { criarColunas } from './colunas.mjs'
 
 export const VERSAO = 1
 export const RETENCAO_MESES = 12
@@ -29,6 +30,7 @@ export const INVENTARIO = Object.freeze({
   le: Object.freeze([
     item('uso.le.transcripts', 'Os transcripts do Claude Code de todos os projetos (projects/*/*.jsonl e os dos sub-agentes), na pasta do Claude. O arquivo passa pela memória, mas só os campos listados são extraídos.', 'The Claude Code transcripts of every project (projects/*/*.jsonl and the sub-agent ones), in the Claude folder. The file passes through memory, but only the listed fields are extracted.'),
     item('uso.le.meta', 'O .meta.json de cada sub-agente: o tipo, o agente pai e a descrição, usada só para achar o número do card e descartada em seguida.', "Each sub-agent's .meta.json: the type, the parent agent and the description, used only to find the card number and then discarded."),
+    item('uso.le.colunas', 'As trocas de coluna dos cards que o painel mostra: no GitHub Project, a linha do tempo da issue ou do PR (só a hora e o nome da coluna); no quadro local, o quadro que o navegador grava.', 'The column changes of the cards shown in the panel: on a GitHub Project, the timeline of the issue or PR (only the time and the column name); on the local board, the board that the browser saves.'),
   ]),
   guarda: Object.freeze([
     item('uso.guarda.quando', 'Dia, primeiro e último instante de cada grupo.', 'Day, first and last instant of each group.', ['dia', 'primeiro', 'ultimo']),
@@ -37,7 +39,8 @@ export const INVENTARIO = Object.freeze({
     item('uso.guarda.modelo', 'Modelo, velocidade e a marca de pedido com prompt acima de 100 mil tokens.', 'Model, speed and the mark for requests with a prompt above 100 thousand tokens.', ['modelo', 'speed', 'acima100k']),
     item('uso.guarda.tokens', 'Número de respostas e de tokens: entrada, saída, leitura de cache e escrita de cache (5 min, 1 h e sem prazo informado).', 'Number of responses and tokens: input, output, cache read and cache write (5 min, 1 h and no duration given).', ['respostas', ...CAMPOS_TOKENS]),
     item('uso.guarda.card', 'Número do card, e de onde veio: o nome da branch ou a descrição do sub-agente.', 'Card number and where it came from: the branch name or the sub-agent description.', ['cardBranch', 'cardDescricao', 'card', 'cardOrigem']),
-    item('uso.guarda.controle', 'Controle da leitura: identificadores embaralhados (com sal local) de respostas e de arquivos, o instante e os números de tokens de cada resposta, até onde cada arquivo foi lido e a data do consentimento. Papel, vínculo com card e título são cruzados só na hora da consulta e não vão para uso/.', 'Reading bookkeeping: salted hashes of responses and files, the instant and token numbers of each response, how far each file was read and the consent date. Role, card link and title are only combined at query time and are not written to uso/.', ['versao', 'sal', 'geracao', 'bytesIds', 'proximoGrupo', 'primeiraCarga', 'ultimaLeitura', 'grupos', 'agentes', 'arquivos', 'n', 'lido', 'tamanho', 'mudado', 'inicio', 'inicioLen', 'meta', 'proj', 'consentido', 'em']),
+    item('uso.guarda.colunas', 'Trocas de coluna de cada card: identificador do card, hora, coluna de origem e de destino, e a coluna atual. Nunca o título nem o texto do card.', 'Column changes of each card: card identifier, time, source and destination column, and the current column. Never the card title or text.', ['cards', 'c', 'e', 'k']),
+    item('uso.guarda.controle', 'Controle da leitura: identificadores embaralhados (com sal local) de respostas e de arquivos, o instante e os números de tokens de cada resposta, até onde cada arquivo foi lido, a data do consentimento e se o aviso das colunas já foi visto. Papel, vínculo com card e título são cruzados só na hora da consulta e não vão para uso/.', 'Reading bookkeeping: salted hashes of responses and files, the instant and token numbers of each response, how far each file was read, the consent date and whether the notice about columns was already seen. Role, card link and title are only combined at query time and are not written to uso/.', ['versao', 'sal', 'geracao', 'bytesIds', 'proximoGrupo', 'primeiraCarga', 'ultimaLeitura', 'grupos', 'agentes', 'arquivos', 'n', 'lido', 'tamanho', 'mudado', 'inicio', 'inicioLen', 'meta', 'proj', 'consentido', 'em', 'colunas']),
   ]),
   onde: item('uso.onde', 'Na pasta uso/ de ~/.escritorio-agentes/ (ou de ESCRITORIO_DIR), só nesta máquina.', 'In the uso/ folder of ~/.escritorio-agentes/ (or of ESCRITORIO_DIR), on this machine only.'),
   retencao: item('uso.retencao', 'Por 12 meses; o que for mais antigo é apagado.', 'For 12 months; anything older is deleted.'),
@@ -129,6 +132,8 @@ export const pastaUso = (dados) => path.join(dados, 'uso')
 export function temConsentimento(dir, fs = fsReal) {
   try { return JSON.parse(fs.readFileSync(path.join(dir, 'consentimento.json'), 'utf8')).consentido === true } catch { return false }
 }
+// gravados pela thread principal: o worker não os apaga na faxina, senão some um arquivo que está sendo gravado agora (#493)
+const TMP_DO_SERVIDOR = new Set(['consentimento.json.tmp', 'colunas.json.tmp'])
 function gravarAtomico(fs, arq, texto) {
   const tmp = arq + '.tmp'
   const fd = fs.openSync(tmp, 'w', 0o600)
@@ -139,9 +144,13 @@ function criarPasta(fs, dir) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
   if (process.platform !== 'win32') { try { fs.chmodSync(dir, 0o700) } catch {} }
 }
+// #493: `colunas: true` = a pessoa já sabe que as trocas de coluna são guardadas (leu na permissão ou viu o aviso do painel).
 export function gravarConsentimento(dir, fs = fsReal) {
   criarPasta(fs, dir)
-  gravarAtomico(fs, path.join(dir, 'consentimento.json'), JSON.stringify({ versao: VERSAO, consentido: true, em: new Date().toISOString() }))
+  gravarAtomico(fs, path.join(dir, 'consentimento.json'), JSON.stringify({ versao: VERSAO, consentido: true, em: new Date().toISOString(), colunas: true }))
+}
+function lerConsentimento(dir, fs = fsReal) {
+  try { return JSON.parse(fs.readFileSync(path.join(dir, 'consentimento.json'), 'utf8')) } catch { return null }
 }
 
 // ---------- coletor ----------
@@ -317,7 +326,7 @@ export function criarColetor({ claudeDir, dir, fs = fsReal, agora = () => Date.n
       }
       gravarAtomico(fs, arqEstado, JSON.stringify(est))
       // sobras de compactação ou de gravação interrompida
-      for (const e of entradas(dir)) if ((/^ids-\d+\.bin$/.test(e.name) && e.name !== `ids-${est.geracao}.bin`) || e.name.endsWith('.tmp')) { try { fs.unlinkSync(path.join(dir, e.name)) } catch {} }
+      for (const e of entradas(dir)) if ((/^ids-\d+\.bin$/.test(e.name) && e.name !== `ids-${est.geracao}.bin`) || (e.name.endsWith('.tmp') && !TMP_DO_SERVIDOR.has(e.name))) { try { fs.unlinkSync(path.join(dir, e.name)) } catch {} }
     } catch { throw erroUso('gravacao') }
   }
 
@@ -536,14 +545,20 @@ export function criarColetor({ claudeDir, dir, fs = fsReal, agora = () => Date.n
   }
 
   // O id do projeto é calculado aqui porque o sal só existe aqui; o caminho não vai para a resposta nem para o disco.
+  const idsDosCaminhos = (caminhos) => caminhos.map((c) => caminhoDoProjeto(c, casa)).filter(Boolean).map((p) => hash(p.chave, 16))
+  function projetosDe(caminhos) { // #493
+    if (!temConsentimento(dir, fs)) return []
+    carregar()
+    return idsDosCaminhos(caminhos)
+  }
   function tarefas(q = {}, contexto = {}) {
     if (!temConsentimento(dir, fs)) return montarTarefas(new Map(), [], {}, {}, q, agora())
     carregar()
-    const quadros = (contexto.quadros || []).map(({ caminhos, ...quadro }) => ({ ...quadro, projetos: caminhos.map((c) => caminhoDoProjeto(c, casa)).filter(Boolean).map((p) => hash(p.chave, 16)) }))
+    const quadros = (contexto.quadros || []).map(({ caminhos, ...quadro }) => ({ ...quadro, projetos: idsDosCaminhos(caminhos) }))
     return montarTarefas(instantes(), [...porN.values()], est.agentes, { ...contexto, quadros }, q, agora())
   }
 
-  return { ler, resumo, tarefas, carregar, esquecer, primeiraCarga: () => !!est?.primeiraCarga, ultimaLeitura: () => est?.ultimaLeitura ?? null }
+  return { ler, resumo, tarefas, projetosDe, carregar, esquecer, primeiraCarga: () => !!est?.primeiraCarga, ultimaLeitura: () => est?.ultimaLeitura ?? null }
 }
 
 // ---------- resumo (período, filtro por projeto e agrupamento, com teto de linhas) ----------
@@ -593,10 +608,10 @@ function quadrosPorProjeto(quadros = []) {
   for (const q of [...quadros].sort((a, b) => Number(b.github) - Number(a.github))) {
     for (const id of new Set(q.projetos)) {
       let p = mapa.get(id)
-      if (!p) mapa.set(id, p = { github: false, cards: new Map(), vinculos: new Map() })
+      if (!p) mapa.set(id, p = { github: false, cards: new Map(), vinculos: new Map(), multiplos: new Set() })
       p.github ||= q.github
       for (const c of q.cards) if (!p.cards.has(c.numero)) p.cards.set(c.numero, c)
-      for (const [sid, n] of Object.entries(q.vinculos)) if (!p.vinculos.has(sid)) p.vinculos.set(sid, n)
+      for (const [sid, n] of Object.entries(q.vinculos)) if (!p.vinculos.has(sid)) { p.vinculos.set(sid, n); if (q.multiplos?.[sid]) p.multiplos.add(sid) }
     }
   }
   return mapa
@@ -611,7 +626,9 @@ function tarefaDoGrupo(g, ag, quadro, papelSessao, titulos) {
   const card = daBranch ?? daDescricao ?? quadro?.vinculos.get(g.sessao) ?? null
   if (card !== null) {
     const c = quadro?.cards.get(card)
-    return nova('card', `card:${card}`, { card, titulo: c?.titulo ?? null, estado: c?.coluna ?? null })
+    // #559: sessão com vários cards e sem pista de branch nem de descrição: vai ao vinculado mais recente, marcado como estimativa
+    const estimativa = daBranch === null && daDescricao === null && quadro.multiplos.has(g.sessao)
+    return nova('card', `card:${card}`, { card, titulo: c?.titulo ?? null, estado: c?.coluna ?? null, ...(estimativa ? { estimativa } : {}) })
   }
   if (papelSessao || (g.sub && ehGestao(ag?.tipo))) return nova('gestao', 'gestao')
   if (quadro?.github) return nova('nao-atribuido', 'nao-atribuido')
@@ -650,6 +667,7 @@ export function montarTarefas(registros, grupos, agentes, contexto = {}, { de = 
     let a = tarefas.get(t.id)
     if (!a) tarefas.set(t.id, a = { ...t, projeto: null, papeis: new Set(), modelos: new Set(), sessoes: new Set(), agentes: new Set(), ...semTokens(), consumo: new Map(), primeiro: g.primeiro, ultimo: g.ultimo, instantes: [] })
     a.projeto ??= g.projeto
+    if (t.estimativa) a.estimativa = true // basta um grupo estimado para a linha inteira ser estimativa
     a.papeis.add(seuPapel); a.modelos.add(g.modelo); a.sessoes.add(g.sessao); a.agentes.add(`${g.sessao}|${g.agente}|${g.sub}`)
     somarEm(a, g); somarEm(totais, g)
     somarConsumo(a.consumo, { ...g, papel: seuPapel })
@@ -691,10 +709,12 @@ export function montarTarefas(registros, grupos, agentes, contexto = {}, { de = 
 export function criarUso({ dados, claudeDir, casa, intervaloMs = 180000 }) {
   const dir = pastaUso(dados)
   let consentido = temConsentimento(dir)
+  let avisoColunas = consentido && lerConsentimento(dir)?.colunas !== true // #493: consentiu antes de as colunas existirem
   let worker = null, lendo = false, apagando = null, falha = null, ultimoFim = 0, seq = 0
   let primeiraCarga = false, ultimaLeitura = null
   let progresso = { arquivos: { lidos: 0, total: 0 }, bytes: { lidos: 0, total: 0 } }
   const pedidos = new Map()
+  const colunas = criarColunas({ dir, corte, consentido: () => consentido && !apagando, gravar: (arq, texto) => { criarPasta(fsReal, dir); gravarAtomico(fsReal, arq, texto) } }) // #493
 
   function caiu(w) {
     if (worker !== w) return
@@ -714,7 +734,7 @@ export function criarUso({ dados, claudeDir, casa, intervaloMs = 180000 }) {
       if ('primeiraCarga' in m) { primeiraCarga = m.primeiraCarga; ultimaLeitura = m.ultimaLeitura }
       if (m.progresso) progresso = m.progresso
       if (m.tipo === 'fim') { lendo = false; falha = m.falha || null; ultimoFim = Date.now() }
-      if (m.tipo === 'resumo' || m.tipo === 'tarefas') { pedidos.get(m.id)?.(m.r); pedidos.delete(m.id) }
+      if (['resumo', 'tarefas', 'projetos'].includes(m.tipo)) { pedidos.get(m.id)?.(m.r); pedidos.delete(m.id) }
     })
     w.on('error', () => caiu(w)) // o detalhe do erro não vai a log nem à rota
     w.on('exit', () => caiu(w))
@@ -747,14 +767,15 @@ export function criarUso({ dados, claudeDir, casa, intervaloMs = 180000 }) {
     async consentir() {
       if (apagando) await apagando
       try { gravarConsentimento(dir) } catch { falha = 'gravacao'; return false }
-      consentido = true; falha = null
+      consentido = true; falha = null; avisoColunas = false
       ler()
       return true
     },
     // Para o worker antes de remover: depois disso nada regrava.
     apagar() {
       if (!apagando) {
-        consentido = false
+        consentido = avisoColunas = false
+        colunas.esquecer()
         apagando = (async () => {
           const w = worker
           worker = null
@@ -773,11 +794,37 @@ export function criarUso({ dados, claudeDir, casa, intervaloMs = 180000 }) {
       }
       return apagando
     },
+    // #493: o aviso das colunas apareceu no painel: não aparece de novo. Só completa um consentimento que existe; nunca cria um.
+    avisoVisto() {
+      if (!consentido || apagando || !avisoColunas) return true
+      const c = lerConsentimento(dir)
+      if (!c || c.consentido !== true) return true
+      try { gravarAtomico(fsReal, path.join(dir, 'consentimento.json'), JSON.stringify({ ...c, colunas: true })) } catch { return false }
+      avisoColunas = false
+      return true
+    },
     estado() {
-      return { consentido, lendo, parcial: consentido && !primeiraCarga, progresso, ultimaLeitura, falha, inventario: INVENTARIO }
+      return { consentido, avisoColunas, lendo, parcial: consentido && !primeiraCarga, progresso, ultimaLeitura, falha, inventario: INVENTARIO }
     },
     resumo: (q) => consultar('resumo', () => resumir([], {}, q), { q }),
     tarefas: (q, contexto) => consultar('tarefas', () => montarTarefas(new Map(), [], {}, {}, q), { q, contexto }),
+    registrarColunasLocais: colunas.registrarLocal, // #493: PUT /api/board/local
+    // #493: ids = [{ id, projetoId, card }]; quadros = [{ caminhos, github, alvo(numero) }]. -> { consentido, colunas } ou null (falha do worker)
+    async colunas(ids, quadros, buscar) {
+      const nada = { consentido: false, colunas: [] }
+      if (!consentido || apagando) return nada
+      const projetos = await consultar('projetos', () => [], { quadros: quadros.map((q) => q.caminhos) })
+      if (!consentido || apagando) return nada
+      if (!projetos) return null
+      const doProjeto = (p) => quadros.filter((q, i) => projetos[i]?.includes(p)).sort((a, b) => Number(b.github) - Number(a.github))
+      const alvos = ids.map(({ id, projetoId, card }) => {
+        const qs = doProjeto(projetoId)
+        const achado = qs.filter((q) => q.github === qs[0].github).map((q) => q.alvo(card)).find(Boolean)
+        return { id, chave: null, ...achado }
+      })
+      const r = await colunas.consultar(alvos, buscar)
+      return r ? { consentido: true, colunas: r } : nada
+    },
   }
 }
 
@@ -800,9 +847,9 @@ if (!isMainThread && workerData?.escUso) {
   })
   try { if (temConsentimento(workerData.dir)) { coletor.carregar(); parentPort.postMessage({ tipo: 'carregado', ...situacao() }) } } catch {}
   parentPort.on('message', async (m) => {
-    if (m.tipo === 'resumo' || m.tipo === 'tarefas') {
+    if (m.tipo === 'resumo' || m.tipo === 'tarefas' || m.tipo === 'projetos') {
       let r = null
-      try { r = m.tipo === 'resumo' ? coletor.resumo(m.q) : coletor.tarefas(m.q, m.contexto) } catch {}
+      try { r = m.tipo === 'resumo' ? coletor.resumo(m.q) : m.tipo === 'projetos' ? m.quadros.map(coletor.projetosDe) : coletor.tarefas(m.q, m.contexto) } catch {}
       return parentPort.postMessage({ tipo: m.tipo, id: m.id, r })
     }
     if (m.tipo !== 'ler') return

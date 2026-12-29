@@ -2,13 +2,14 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { OfficeProject, PainelAsk } from '../types'
-import { adicionarFerramentas, ferramentasFaltando, createCallRegistry, permWaitMs, endTurnFor, registerCall, settleCall, settleCallById, unwatchPermission, watchPermission, type PendingCall, type PermWaiter, PEDIR_NAME, PEDIR_TOOL, PROPOR_NAME, PROPOR_TOOL, parseProposta, desfechoDaProposta, respostaProposta, avisoSemLancador, type Desfecho, type EstadoProposta, ENFILEIRAR_NAME, ENFILEIRAR_TOOL, FILA_SECTION_ID, FILA_CLAIM_PRAZO_MS, FILA_ORIGENS, parseItensFila, secaoFila, marcadorFila, casarPedido, type ItemFila, toolsSpec, WRAP_UP_TOOL, decisaoQuestions, parseDecisao, parseWrapUp, perguntaNoFimDoTurno, respostaDecisao, FILE_TOOLS, PERGUNTAR_NAME, PERGUNTAR_TOOL, buildFile, parsePergunta, perguntaQuestions, raceAsk, respostaTexto, needsRedetect, parseCardArg, planProjectChange, projectFromGit, nativeAnswers, shouldResume, pollOffice, raceAnswer, raceDecision, rememberFile, shouldPublishPermission, isOnlyInApp, classifySessionRefusal, classifySessionResult, appSessionLink, startSessionInfo, START_SESSION_TOOL, permissionExpiresAt, summarize, takeFiles, COMMAND_PRAZO_MS, POLL_PRAZO_MS, COMPACT_PRAZO_MS, compactVia, compactVeto, isCompactIndisponivel, type CompactSeen, createHandoffTracker, isHandoffInstruction, errText, modelOutcome, parseCommandInstruction, raceDeadline, profileInfo, listCast, pastasDePlugins, classifyHealth, nodeCheck, problemMessage, resolvePort, serverUrl, rememberSub, resumeSubs, parseGpArg, parseNomeArg, type NomeArg, ehWsl, abridores, motivoSemAbridor, toastSemNavegadorAoVivo, toastSemNavegadorDemo, textoWslAbriu, textoLink, textoFalhaAoVivo, textoSemTicket, textoLinkIndisponivel, textoFalhaDemo, parsePapelMarcador, semGpKey, gerenteAtual, manualGerente, limparCota, gpPergunta, gpSim, gpNao, gpCabecalho, GP_PRAZO_MS, GP_SECTION_ID, classificarErroSonda, limparErroSonda, sondaNegada, linhasDe, contarLinhas, contarThinking, resumirAgentes, temComando, resumirFork, formatarSonda, createConversa, parseKeepaliveMin, parseKeepaliveMax, decidirKeepalive, haSubVivo, linhaDoAgente, decidirFimSub, fimSubPrecisaDaLista, HANDBACK_TOOL, handbackEntregue, idDaTarefaEmSegundoPlano, lembrarDonoDaTarefa, linhaEsperando, linhaTerminal, linhaOciosa, linhaFimOk, linhaParada, reservaPropria, decidirSub, contarSegundoPlano, contarPorStatus, eventoCache, keepalivePrompt, erroDoServidor, type LeitorConversa, type SondaResultado, type GpModo, type LiveSub, deveBaterSegundoPlano, ehCaixaNossa, respostaDaCaixa, textoJaRespondida, textoRespostaTardia, temMarcaPo, LINHA_PAPEL_PO } from './bridge'
+import { adicionarFerramentas, ferramentasFaltando, createCallRegistry, permWaitMs, endTurnFor, registerCall, settleCall, settleCallById, unwatchPermission, watchPermission, type PendingCall, type PermWaiter, PEDIR_NAME, PEDIR_TOOL, PROPOR_NAME, PROPOR_TOOL, parseProposta, desfechoDaProposta, respostaProposta, avisoSemLancador, type Desfecho, type EstadoProposta, ENFILEIRAR_NAME, ENFILEIRAR_TOOL, FILA_SECTION_ID, FILA_CLAIM_PRAZO_MS, FILA_ORIGENS, parseItensFila, secaoFila, marcadorFila, casarPedido, type ItemFila, toolsSpec, WRAP_UP_TOOL, decisaoQuestions, parseDecisao, parseWrapUp, perguntaNoFimDoTurno, respostaDecisao, FILE_TOOLS, PERGUNTAR_NAME, PERGUNTAR_TOOL, buildFile, parsePergunta, perguntaQuestions, raceAsk, respostaTexto, needsRedetect, parseCardArg, planProjectChange, projectFromGit, nativeAnswers, shouldResume, pollOffice, raceAnswer, raceDecision, cardLogComSucesso, cardDoBranch, cardDoBranchCriado, cardsDoTexto, rememberFile, shouldPublishPermission, isOnlyInApp, classifySessionRefusal, classifySessionResult, appSessionLink, startSessionInfo, START_SESSION_TOOL, permissionExpiresAt, summarize, takeFiles, COMMAND_PRAZO_MS, POLL_PRAZO_MS, COMPACT_PRAZO_MS, compactVia, compactVeto, isCompactIndisponivel, type CompactSeen, createHandoffTracker, isHandoffInstruction, errText, modelOutcome, parseCommandInstruction, raceDeadline, profileInfo, listCast, pastasDePlugins, classifyHealth, nodeCheck, problemMessage, resolvePort, serverUrl, rememberSub, resumeSubs, parseGpArg, parseNomeArg, type NomeArg, ehWsl, abridores, motivoSemAbridor, toastSemNavegadorAoVivo, toastSemNavegadorDemo, textoWslAbriu, textoLink, textoFalhaAoVivo, textoSemTicket, textoLinkIndisponivel, textoFalhaDemo, parsePapelMarcador, semGpKey, gerenteAtual, manualGerente, limparCota, gpPergunta, gpSim, gpNao, gpCabecalho, GP_PRAZO_MS, GP_SECTION_ID, classificarErroSonda, limparErroSonda, sondaNegada, linhasDe, contarLinhas, contarThinking, resumirAgentes, temComando, resumirFork, formatarSonda, createConversa, parseKeepaliveMin, parseKeepaliveMax, decidirKeepalive, haSubVivo, linhaDoAgente, decidirFimSub, fimSubPrecisaDaLista, HANDBACK_TOOL, handbackEntregue, idDaTarefaEmSegundoPlano, lembrarDonoDaTarefa, linhaEsperando, linhaTerminal, linhaOciosa, linhaFimOk, linhaParada, reservaPropria, decidirSub, contarSegundoPlano, contarPorStatus, eventoCache, keepalivePrompt, erroDoServidor, type LeitorConversa, type SondaResultado, type GpModo, type LiveSub, deveBaterSegundoPlano, ehCaixaNossa, respostaDaCaixa, textoJaRespondida, textoRespostaTardia, temMarcaPo, LINHA_PAPEL_PO } from './bridge'
 import { effortDoHook, forgetInstruction, promptSource, rememberInstruction, type PendingInstructions } from './bridge'
 import type { CastDir, CastEntry } from './bridge'
 import type { Problem } from './bridge'
 import type { CommandInstruction, CommandResult } from './bridge'
 import type { AskOutcome, FileChange, QuestionState, Waiting } from './bridge'
 import { ehPainelAsk, idPainelAsk, linhasDoPainel, usaPainelNoTerminal } from './bridge'
+import { avisoServidorAntigo, contextoComAviso, notaAoAgente, notaNoApp, parseImagens, prepararImagens, type EnvioDeImagens } from './imagens'
 import { definirIdioma, detectarIdioma, ehEtiqueta, tr, type Idioma } from './idioma'
 
 // V1-74 (#292): idioma do que o usuário lê vindo do plugin. Regra: ESCRITORIO_LANG > arquivo ~/.escritorio-agentes/idioma > sistema
@@ -808,7 +809,7 @@ async function readToken($: EngineInterface): Promise<string> {
 }
 
 type Api = { ok: boolean; status: number; json: any }
-async function api($: EngineInterface, method: string, path: string, body?: unknown): Promise<Api> {
+async function api($: EngineInterface, method: string, path: string, body?: unknown, bytes?: { base64: string }): Promise<Api> {
   for (let attempt = 0; attempt < 2; attempt++) {
     const token = await readToken($)
     if (!token) return { ok: false, status: 0, json: null }
@@ -816,8 +817,8 @@ async function api($: EngineInterface, method: string, path: string, body?: unkn
     try {
       r = await $.http.fetch(`${await baseUrl($)}${path}`, {
       method,
-        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        headers: { authorization: `Bearer ${token}`, 'content-type': bytes ? 'application/octet-stream' : 'application/json' },
+        body: bytes ?? (body === undefined ? undefined : JSON.stringify(body)),
         })
     } catch (err) {
       readyP = null // servidor caiu: a próxima chamada tenta subi-lo de novo
@@ -1093,7 +1094,7 @@ async function enviarFalhas($: EngineInterface): Promise<void> {
 }
 
 type Tentativa = { pub: Pub | null; definitivo: boolean }
-async function tentarPublicar($: EngineInterface, body: Record<string, unknown>, n: number): Promise<Tentativa> {
+async function tentarPublicar($: EngineInterface, body: Record<string, unknown>, n: number, imagens: EnvioDeImagens | null = null): Promise<Tentativa> {
   let motivo = ''
   let definitivo = false
   try {
@@ -1103,7 +1104,10 @@ async function tentarPublicar($: EngineInterface, body: Record<string, unknown>,
       definitivo = !!problem && problem !== 'nao-subiu'
     } else {
       const p = await ensureProject($)
-      const r = await api($, 'POST', '/api/questions', { project: p.key, session: await sessionId($), ...body, tentativa: n })
+      // V1-215 (#562): as imagens vão antes (uma vez só, com prazo); o que falhar vira aviso no cartão e a pergunta sai do mesmo jeito
+      const images = imagens ? await imagens.garantir(p.key) : null
+      const extra = imagens && images ? { images, context: contextoComAviso(String(body.context ?? ''), imagens) } : {}
+      const r = await api($, 'POST', '/api/questions', { project: p.key, session: await sessionId($), ...body, ...extra, tentativa: n })
       if (r.ok && r.json?.id) {
         void enviarFalhas($)
         return { pub: { id: r.json.id, viewers: r.json.viewers ?? 0 }, definitivo: false }
@@ -1166,14 +1170,14 @@ let envioSeq = 0
 const novoClientId = (): string => `${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 8)}.${++envioSeq}`
 // Espera só a 1a tentativa (o diálogo do chat abre logo depois); `final` segue em segundo plano. Uma tentativa que dá certo
 // depois do cancelamento fecha o cartão na hora (nunca cartão velho); o `clientId` impede o duplicado.
-async function publicarComTentativas($: EngineInterface, body: Record<string, unknown>, envio: Envio): Promise<{ primeira: Pub | null; final: Promise<Pub | null> }> {
+async function publicarComTentativas($: EngineInterface, body: Record<string, unknown>, envio: Envio, imagens: EnvioDeImagens | null = null): Promise<{ primeira: Pub | null; final: Promise<Pub | null> }> {
   const corpo = { ...body, clientId: novoClientId() }
   const fechar = (pub: Pub): null => {
     void answerAs($, pub.id, { answers: {} })
     return null
   }
   envios.add(envio)
-  const t = await tentarPublicar($, corpo, 1)
+  const t = await tentarPublicar($, corpo, 1, imagens)
   if (t.pub) envio.publicado = true
   if (t.pub || t.definitivo || envio.cancelado) {
     envios.delete(envio)
@@ -1186,7 +1190,7 @@ async function publicarComTentativas($: EngineInterface, body: Record<string, un
       await pausaPublicar($, envio, ESPERAS_PUBLICAR_MS[i]!)
       if (envio.cancelado) return null
       failUntil = 0 // a espera entre as tentativas já espaça: a pausa de falha do ready() não pode consumi-las
-      const r = await tentarPublicar($, corpo, i + 2)
+      const r = await tentarPublicar($, corpo, i + 2, imagens)
       if (envio.cancelado) return r.pub ? fechar(r.pub) : null
       if (r.pub) {
         envio.publicado = true
@@ -1200,6 +1204,21 @@ async function publicarComTentativas($: EngineInterface, body: Record<string, un
     .catch(() => null)
     .finally(() => envios.delete(envio))
   return { primeira: null, final }
+}
+
+// V1-215 (#562): as imagens que o agente indicou em `imagens`; null sem nenhuma.
+function imagensDoPedido($: EngineInterface, e: unknown): EnvioDeImagens | null {
+  return prepararImagens(parseImagens(e), {
+    stat: caminho => $.fs.stat(caminho),
+    ler: async (caminho, offset, length) => (await $.fs.read(caminho, { as: 'bytes', offset, length })).base64,
+    enviar: (consulta, base64) => api($, 'POST', `/api/attachments${consulta}`, undefined, { base64 }),
+    prazo: ms => {
+      let timer: { cancel: () => void } | undefined
+      const fim = new Promise<void>(r => { timer = $.clock.after(ms, () => r()) })
+      return { fim, cancelar: () => timer?.cancel?.() }
+    },
+    agora: () => Date.now(),
+  })
 }
 
 async function getQuestion($: EngineInterface, id: string, waitS: number): Promise<QuestionState | null> {
@@ -1396,10 +1415,12 @@ async function handlePerguntar($: EngineInterface, e: any): Promise<any> {
   const end = Date.now() + p.prazoMs
   const files = takeFiles(changedFiles, agentId ?? '')
   const envio = novoEnvio('ask', p.pergunta)
-  const { primeira: pub, final } = await publicarComTentativas($, { kind: 'ask', tool: PERGUNTAR_NAME, toolUseId: e.tool_use_id ?? '', questions: perguntaQuestions(p), files, ...(agentId ? { agentId } : {}) }, envio)
+  const imagens = imagensDoPedido($, e)
+  const { primeira: pub, final } = await publicarComTentativas($, { kind: 'ask', tool: PERGUNTAR_NAME, toolUseId: e.tool_use_id ?? '', questions: perguntaQuestions(p), files, ...(agentId ? { agentId } : {}) }, envio, imagens)
   // Escritório fechado (viewers 0) ou servidor fora: o aviso vai ao próprio Claude (toast e notificação) e o diálogo do chat responde.
   const aviso = (agentId ? tr('Um sub-agente pergunta: {pergunta}', { pergunta: p.pergunta }) : tr('O Claude pergunta: {pergunta}', { pergunta: p.pergunta })).slice(0, 200)
   $.ui.toast(aviso)
+  if (imagens?.situacao().antigo) $.ui.toast(avisoServidorAntigo())
   if (!pub || pub.viewers === 0) void Promise.resolve($.ui.notify(aviso, { title: tr('Escritório de Agentes@@título da notificação') })).catch(() => {})
   let stopped = false
   let id = ''
@@ -1408,13 +1429,16 @@ async function handlePerguntar($: EngineInterface, e: any): Promise<any> {
     id = q.id
     return pollOffice(() => getQuestion($, q.id, 3), { stop: () => stopped, maxMs: p.prazoMs, pauseMs: 300, tolerante: true, sleep: ms => $.clock.sleep(ms) }).then(a => a ?? (Date.now() >= end ? ('timeout' as const) : null))
   })
+  const nota = notaNoApp(imagens)
+  const texto = nota ? `${p.pergunta}\n\n${nota}` : p.pergunta
   const chat = await perguntarNoChat($, {
     titulo: p.header || tr('Plugin'),
     pergunta: p.pergunta,
+    contexto: nota || undefined,
     opcoes: p.opcoes.map(rotulo => ({ rotulo })),
-    texto: p.pergunta,
+    texto,
     header: p.header || tr('Pergunta'),
-    ask: () => $.ui.ask(p.pergunta, p.opcoes.length >= 2 ? { options: p.opcoes, ...(p.header ? { header: p.header } : {}) } : p.header ? { header: p.header } : undefined),
+    ask: () => $.ui.ask(texto, p.opcoes.length >= 2 ? { options: p.opcoes, ...(p.header ? { header: p.header } : {}) } : p.header ? { header: p.header } : undefined),
   })
   const native = chat.answer
   native.catch(() => { envio.semCaixa = true }) // dispensado ou -p: o escritório ainda pode responder
@@ -1437,7 +1461,7 @@ async function handlePerguntar($: EngineInterface, e: any): Promise<any> {
     else if (out.from === 'timeout' || out.from === 'none') void answerAs($, id, { answers: { [p.pergunta]: tr('(sem resposta no prazo)') }, reason: 'prazo' })
   }
   avisarDesfecho($, p.pergunta, out, native)
-  return { result: respostaTexto(p, out) }
+  return { result: respostaTexto(p, out) + notaAoAgente(imagens) }
 }
 
 // V1-18 (#178): PedirDecisao. Igual ao PerguntarAoUsuario, mas publica `kind: 'decision'` (opções com descrição,
@@ -1449,9 +1473,11 @@ async function handleDecisao($: EngineInterface, e: any): Promise<any> {
   const end = Date.now() + p.prazoMs
   const expiresAt = Math.round(end)
   const envio = novoEnvio('decision', p.pergunta)
-  const { primeira: pub, final } = await publicarComTentativas($, { kind: 'decision', tool: PEDIR_NAME, toolUseId: e.tool_use_id ?? '', questions: decisaoQuestions(p), recommended: p.recomendada, context: p.contexto, allowFreeText: true, expiresAt, ...(agentId ? { agentId } : {}) }, envio)
+  const imagens = imagensDoPedido($, e)
+  const { primeira: pub, final } = await publicarComTentativas($, { kind: 'decision', tool: PEDIR_NAME, toolUseId: e.tool_use_id ?? '', questions: decisaoQuestions(p), recommended: p.recomendada, context: p.contexto, allowFreeText: true, expiresAt, ...(agentId ? { agentId } : {}) }, envio, imagens)
   const aviso = (agentId ? tr('Um sub-agente pede uma decisão: {pergunta}', { pergunta: p.pergunta }) : tr('O Claude pede uma decisão: {pergunta}', { pergunta: p.pergunta })).slice(0, 200)
   $.ui.toast(aviso)
+  if (imagens?.situacao().antigo) $.ui.toast(avisoServidorAntigo())
   if (!pub || pub.viewers === 0) void Promise.resolve($.ui.notify(aviso, { title: tr('Escritório de Agentes@@título da notificação') })).catch(() => {})
   let stopped = false
   let id = ''
@@ -1460,14 +1486,16 @@ async function handleDecisao($: EngineInterface, e: any): Promise<any> {
     id = q.id
     return pollOffice(() => getQuestion($, q.id, 3), { stop: () => stopped, maxMs: p.prazoMs, pauseMs: 300, tolerante: true, sleep: ms => $.clock.sleep(ms) }).then(a => a ?? (Date.now() >= end ? ('timeout' as const) : null))
   })
+  const contexto = [p.contexto, notaNoApp(imagens)].filter(Boolean).join('\n\n') // V1-215 (#562): a caixa do app só mostra texto
+  const texto = contexto ? `${p.pergunta}\n\n${contexto}` : p.pergunta
   const chat = await perguntarNoChat($, {
     titulo: tr('Decisão'),
     pergunta: p.pergunta,
-    contexto: p.contexto || undefined,
+    contexto: contexto || undefined,
     opcoes: p.opcoes.map((o, i) => ({ rotulo: o.rotulo, descricao: o.descricao || undefined, recomendada: p.recomendada === i })),
-    texto: p.contexto ? `${p.pergunta}\n\n${p.contexto}` : p.pergunta,
+    texto,
     header: tr('Decisão'),
-    ask: () => $.ui.ask(p.contexto ? `${p.pergunta}\n\n${p.contexto}` : p.pergunta, { options: p.opcoes.map(o => o.rotulo), header: tr('Decisão') }),
+    ask: () => $.ui.ask(texto, { options: p.opcoes.map(o => o.rotulo), header: tr('Decisão') }),
   })
   const native = chat.answer
   native.catch(() => { envio.semCaixa = true }) // dispensado ou -p: o escritório ainda pode responder
@@ -1490,7 +1518,7 @@ async function handleDecisao($: EngineInterface, e: any): Promise<any> {
     else if (out.from === 'timeout' || out.from === 'none') void answerAs($, id, { answers: { [p.pergunta]: tr('(sem resposta no prazo)') }, reason: 'prazo' })
   }
   avisarDesfecho($, p.pergunta, out, native)
-  return { result: respostaDecisao(p, out) }
+  return { result: respostaDecisao(p, out) + notaAoAgente(imagens) }
 }
 
 // V1-90 (#327): ProporSessao. Publica a proposta (kind 'session') e espera o desfecho no servidor. Não há diálogo no chat: só o
@@ -1994,7 +2022,7 @@ async function openPoc($: EngineInterface): Promise<string> {
 }
 
 // K5: /card N vincula esta sessão ao card #N do Kanban (o servidor grava o vínculo e o campo Agente no GitHub).
-const cardHelp = (): string => tr('Uso: /card 15 vincula esta sessão ao card #15 do Kanban; /card 0 desvincula.')
+const cardHelp = (): string => tr('Uso: /card 15 acrescenta o card #15 do Kanban a esta sessão; /card -15 tira só o #15; /card 0 desvincula todos.')
 async function cardCommand($: EngineInterface, args: string): Promise<{ text: string; context?: string[] }> {
   const a = parseCardArg(args)
   if (a.kind === 'help') return { text: cardHelp() }
@@ -2002,11 +2030,15 @@ async function cardCommand($: EngineInterface, args: string): Promise<{ text: st
   try {
     if (!(await ready($))) return { text: tr('Servidor do escritório fora do ar; tente de novo em instantes.') }
     const p = await ensureProject($)
-    const body = { project: p.key, sessionId: await sessionId($), by: 'command', ...(a.kind === 'link' ? { number: a.number } : { key: null }) }
+    const body = { project: p.key, sessionId: await sessionId($), by: 'command', ...(a.kind === 'unlink' ? { key: null } : { number: a.number }), ...(a.kind === 'remove' ? { remove: true } : {}) }
     const r = await api($, 'POST', '/api/board/link', body)
     if (!r.ok) {
       const msg = erroDoServidor(r.json, r.status) // V1-75 (#293): em inglês traduz por errorCode; em português é o texto como veio
       return { text: a.kind === 'link' ? tr('Não consegui vincular: {erro}', { erro: msg }) : tr('Não consegui desvincular: {erro}', { erro: msg }) }
+    }
+    if (a.kind === 'remove') {
+      const text = r.json && r.json.removed === false ? tr('Esta sessão não estava vinculada ao card #{n}.', { n: a.number }) : tr('Card #{n} desvinculado desta sessão.', { n: a.number })
+      return { text, context: [text] }
     }
     if (a.kind === 'unlink') return { text: tr('Sessão desvinculada do card do Kanban.'), context: [tr('Esta sessão não está mais vinculada a um card do Kanban.')] }
     const n = r.json && r.json.number != null ? r.json.number : a.number
@@ -2018,6 +2050,61 @@ async function cardCommand($: EngineInterface, args: string): Promise<{ text: st
     }
   } catch {
     return { text: tr('Servidor do escritório fora do ar; tente de novo em instantes.') }
+  }
+}
+
+// V1-212 (#559): vínculo automático. A sessão principal que roda `card-log <N> assumido` com sucesso fica vinculada ao card; o sub-agente
+// ganha o card dele (só exibição) pelo `card-log` dele ou pelo branch que criar. Tudo em segundo plano: nunca atrasa nem derruba a ferramenta.
+const ETAPAS_DO_DEV = ['dev-iniciou', 'dev-entregou', 'pr-aberto']
+let vinculoFila: Promise<unknown> = Promise.resolve() // mantém a ordem de vinculação
+let vinculoAvisado = false
+
+async function vincularSozinho($: EngineInterface, numero: number, repo: string | undefined): Promise<void> {
+  try {
+    if (!(await ready($))) throw new Error('servidor fora')
+    const p = await ensureProject($)
+    const r = await api($, 'POST', '/api/board/link', { project: p.key, sessionId: await sessionId($), by: 'auto', number: numero, ...(repo ? { repo } : {}) })
+    if (!r.ok) throw new Error(`HTTP ${r.status}`)
+  } catch {
+    if (vinculoAvisado) return
+    vinculoAvisado = true // um aviso só: o LT ainda pode usar o /card
+    $.ui.toast(tr('Escritório: não consegui vincular o card #{n} a esta sessão; use /card {n}.', { n: numero }))
+  }
+}
+
+function marcarCardDoSub($: EngineInterface, agentId: string, numero: number, fonte: 'card-log' | 'branch'): void {
+  const payload = liveSubs.get(agentId)?.payload // reenviado se o servidor reiniciar
+  if (payload && fonte === 'card-log') payload.cardLog = numero
+  else if (payload) payload.cardCands = [...((payload.cardCands as { n: number; fonte: string }[] | undefined) ?? []), { n: numero, fonte }]
+  void emit($, 'agent.card', { agentId, number: numero, fonte }, agentId)
+}
+
+function verCardNoComando($: EngineInterface, tool: string, a: Record<string, unknown>, out: any, agentId: string | undefined): void {
+  if (!/^(Bash|PowerShell)$/.test(tool)) return
+  const input = (a.tool_input ?? a) as { command?: unknown; run_in_background?: unknown }
+  const command = typeof input.command === 'string' ? input.command : ''
+  if (!command.includes('card-log') && !(agentId && command.includes('git'))) return
+  // Em segundo plano (ou interrompido) a ferramenta volta antes do fim: sem prova de sucesso, nada é vinculado.
+  if (input.run_in_background === true || idDaTarefaEmSegundoPlano(out) || out?.result?.interrupted === true) return
+  if (agentId) {
+    const doBranch = cardDoBranchCriado(command)
+    if (doBranch !== null) marcarCardDoSub($, agentId, doBranch, 'branch')
+  }
+  if (!command.includes('card-log')) return
+  for (const c of cardLogComSucesso(command, `${String(out?.text ?? '')}\n${String(out?.result?.stdout ?? '')}`)) {
+    if (agentId) { if (ETAPAS_DO_DEV.includes(c.etapa)) marcarCardDoSub($, agentId, c.numero, 'card-log') }
+    else if (c.etapa === 'assumido') vinculoFila = vinculoFila.then(() => vincularSozinho($, c.numero, c.repo))
+  }
+}
+
+// Branch da pasta própria do sub-agente (spawn com `cwd`). Sem git ou sem branch de card, nada.
+async function cardDaPastaDoSub($: EngineInterface, agentId: string, cwd: string): Promise<void> {
+  try {
+    const r = await $.process.run(['git', '-C', cwd, 'rev-parse', '--abbrev-ref', 'HEAD'], { timeoutMs: 5000 })
+    const n = r.exitCode === 0 ? cardDoBranch(r.stdout) : null
+    if (n !== null) marcarCardDoSub($, agentId, n, 'branch')
+  } catch {
+    // só informativo
   }
 }
 
@@ -2283,7 +2370,7 @@ const comandosSpec = (): { name: string; description: string; dev?: true; aliase
   // #160: a página POC é ferramenta de desenvolvimento; só aparece com ESCRITORIO_DEV=1.
   { name: 'escritorio-poc', description: tr('Abre a página POC do canal de volta (eventos, perguntas, instruções)'), dev: true },
   { name: 'escritorio-sonda', description: tr('Sonda das APIs do engine (contagens e status, sem conteúdo); --fork também testa model.fork e gasta tokens'), dev: true },
-  { name: 'card', description: tr('Vincula esta sessão a um card do Kanban: /card 15 (ou /card 0 para desvincular)') },
+  { name: 'card', description: tr('Vincula cards do Kanban a esta sessão: /card 15 acrescenta, /card -15 tira, /card 0 desvincula todos') },
 ]
 async function registerSurface($: EngineInterface): Promise<void> {
   await resolverIdioma($) // as descrições dos comandos já saem no idioma certo
@@ -2490,6 +2577,13 @@ export const register: Register = on => {
       }
     }
     void emit($, 'tool.end', { callId, tool, ok, ms: Date.now() - t0, ...(file ? { file } : {}) }, agentId)
+    if (ok) {
+      try {
+        verCardNoComando($, tool, a, out, agentId)
+      } catch {
+        // o vínculo automático nunca derruba a ferramenta
+      }
+    }
     if (!agentId) {
       void emitContext($)
       // V1-25 (#194): o app recusou o start_session; só avisa o escritório (nunca altera `out`, nunca lança).
@@ -2664,8 +2758,14 @@ export const register: Register = on => {
       const sub = clipPrompt(e.prompt, 16000)
       // H4 (#34): modelo pedido pelo líder (e.model), separado do efetivo (r.model); só vai se o host o informou.
       const modelRequested = typeof e.model === 'string' && e.model.trim() ? e.model.trim().slice(0, 80) : undefined
+      // V1-212 (#559): candidatos ao card do sub, na ordem descrição > prompt; o servidor só aceita o que existir no quadro
+      const cardCands = [
+        ...cardsDoTexto(String(e.description ?? '')).map(n => ({ n, fonte: 'descricao' })),
+        ...cardsDoTexto(e.prompt).map(n => ({ n, fonte: 'prompt' })),
+      ]
       const startData = {
           agentId,
+          ...(cardCands.length ? { cardCands } : {}),
           subagentType: e.subagentType,
           description: String(e.description ?? '').slice(0, 120),
           model: (r as { model?: string }).model ?? e.model ?? e.parentModel,
@@ -2677,6 +2777,8 @@ export const register: Register = on => {
       rememberSub(liveSubs, agentId, startData, e.parentAgentId || undefined)
       if (!kaTimer && kaUltimo != null) void kaArmar($) // V1-37: um sub novo rearma o timer se ele tinha parado (a hora-base segue o último request da main)
       void emit($, 'agent.start', startData, e.parentAgentId || undefined)
+      const pasta = (e as { cwd?: unknown }).cwd
+      if (typeof pasta === 'string' && pasta) void cardDaPastaDoSub($, agentId, pasta)
       ausenciasSub.delete(agentId)
       armarReconciliacao($) // V1-58: sub vivo = timer de reconciliação
     }

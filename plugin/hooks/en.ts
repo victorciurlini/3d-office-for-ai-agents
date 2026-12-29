@@ -8,7 +8,7 @@ export const EN: Record<string, string> = {
     'Opens the 3D office for this project and makes this session the Project Manager (/escritorio tl: open without becoming PM; /escritorio pm: become PM again; /escritorio po: open and mark this session as PO; /escritorio link: just show a one-time link to open by hand, handy on WSL or without a browser; /escritorio name <name>: name this session in the office, --clear removes it)',
   'Abre a página POC do canal de volta (eventos, perguntas, instruções)': 'Opens the POC page for the back channel (events, questions, instructions)',
   'Sonda das APIs do engine (contagens e status, sem conteúdo); --fork também testa model.fork e gasta tokens': 'Probes the engine APIs (counts and status, no content); --fork also tests model.fork and spends tokens',
-  'Vincula esta sessão a um card do Kanban: /card 15 (ou /card 0 para desvincular)': 'Links this session to a Kanban card: /card 15 (/card 0 or /card none unlinks it)',
+  'Vincula cards do Kanban a esta sessão: /card 15 acrescenta, /card -15 tira, /card 0 desvincula todos': 'Links Kanban cards to this session: /card 15 adds one, /card -15 removes it, /card 0 or /card none unlinks all',
 
   // V1-86 (#317): nome da sessão no escritório
   'Não consegui falar com o escritório agora; tente /escritorio nome de novo em instantes.': 'Could not reach the office right now; try /escritorio name again in a moment.',
@@ -82,7 +82,10 @@ export const EN: Record<string, string> = {
   'Página POC de {nome} aberta no navegador.': 'POC page for {nome} opened in the browser.',
 
   // /card
-  'Uso: /card 15 vincula esta sessão ao card #15 do Kanban; /card 0 desvincula.': 'Usage: /card 15 links this session to Kanban card #15; /card 0 (or /card none) unlinks it.',
+  'Uso: /card 15 acrescenta o card #15 do Kanban a esta sessão; /card -15 tira só o #15; /card 0 desvincula todos.': 'Usage: /card 15 adds Kanban card #15 to this session; /card -15 removes only #15; /card 0 (or /card none) unlinks all.',
+  'Card #{n} desvinculado desta sessão.': 'Card #{n} unlinked from this session.',
+  'Esta sessão não estava vinculada ao card #{n}.': 'This session was not linked to card #{n}.',
+  'Escritório: não consegui vincular o card #{n} a esta sessão; use /card {n}.': 'Office: could not link card #{n} to this session; use /card {n}.',
   'Não entendi "{texto}". {ajuda}': 'I did not understand "{texto}". {ajuda}',
   'o servidor respondeu {status}': 'the server replied {status}',
   'Não consegui vincular: {erro}': 'Could not link: {erro}',
@@ -294,4 +297,22 @@ export const EN: Record<string, string> = {
   'esse pedido não está entregue neste turno': 'that request isn\'t delivered in this turn',
   'a fila já tem {max} pedidos em aberto neste projeto': 'the queue already has {max} open requests in this project',
   'a fila de sessões está cheia': 'the session queue is full',
+  // V1-215 (#562): imagens no cartão
+  'Imagens para o usuário ver no próprio cartão do escritório antes de responder, sem ir ao app (opcional; até {max}, PNG, JPEG, GIF ou WebP de até 5 MB cada). Use sempre que a decisão depender de ver uma tela, um desenho ou um gráfico.': 'Images for the user to see on the office card itself before answering, without going to the app (optional; up to {max}, PNG, JPEG, GIF or WebP of up to 5 MB each). Use it whenever the decision depends on seeing a screen, a drawing or a chart.',
+  'Caminho do arquivo nesta máquina, de preferência absoluto. Link simbólico e pasta de rede não são aceitos.': 'Path of the file on this machine, preferably absolute. Symbolic links and network folders are not accepted.',
+  'O que a imagem mostra, em uma frase curta (vira também o texto alternativo).': 'What the image shows, in one short sentence (it is also used as the alternative text).',
+  'não é PNG, JPEG, GIF nem WebP': 'not PNG, JPEG, GIF or WebP',
+  'passa de 5 MB': 'larger than 5 MB',
+  'arquivo não encontrado': 'file not found',
+  'é um link simbólico': 'it is a symbolic link',
+  'caminho não aceito': 'path not accepted',
+  'a pasta de imagens está cheia': 'the image folder is full',
+  'o envio demorou demais': 'the upload took too long',
+  'não foi possível enviar': 'could not be sent',
+  '(1 imagem no cartão do escritório)': '(1 image on the office card)',
+  '({n} imagens no cartão do escritório)': '({n} images on the office card)',
+  'As imagens não apareceram: o servidor do escritório é de uma versão anterior. Reinicie-o para vê-las aqui.': 'The images did not show up: the office server is an earlier version. Restart it to see them here.',
+  '{n} além do máximo de {max}': '{n} over the maximum of {max}',
+  'Imagens que o usuário não viu no cartão: {lista}. Se precisar delas, corrija e pergunte de novo ou envie pelo app.': 'Images the user did not see on the card: {lista}. If you need them, fix them and ask again, or send them through the app.',
+  '- Quando a decisão depender de ver algo (tela, desenho, gráfico), mande as imagens no campo `imagens` da `PedirDecisao`, com legenda: o usuário vê e responde no mesmo cartão. O envio pelo app fica só como reserva, para a imagem que o resultado disser que ele não viu.': '- When the decision depends on seeing something (a screen, a drawing, a chart), send the images in the `imagens` field of `PedirDecisao`, with captions: the user sees them and answers on the same card. Sending through the app is only a fallback, for an image the result says they did not see.',
 }

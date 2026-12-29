@@ -1,5 +1,6 @@
 // Lógica pura do canal de volta (sem `$`): testável com `claude plugin test`.
 import { idiomaAtual, tr } from './idioma'
+import { imagensSchema } from './imagens'
 
 export type Answers = Record<string, string>
 export type RaceResult<T> = { from: 'chat'; value: T } | { from: 'office'; answers: Answers }
@@ -462,14 +463,153 @@ export function projectFromRoot(root: string): OfficeProject {
 
 
 // K5 (/card N): argumento do comando. "15" ou "#15" vincula; "0", "-", "nenhum", "desvincular", "none" ou "unlink" desvincula; vazio é ajuda (V1-74: none e unlink).
-export type CardArg = { kind: 'link'; number: number } | { kind: 'unlink' } | { kind: 'help' } | { kind: 'invalid'; text: string }
+export type CardArg = { kind: 'link'; number: number } | { kind: 'remove'; number: number } | { kind: 'unlink' } | { kind: 'help' } | { kind: 'invalid'; text: string }
 export function parseCardArg(args: string): CardArg {
   const t = String(args ?? '').trim()
   if (!t) return { kind: 'help' }
   if (/^(0|-|nenhum|desvincular|none|unlink)$/i.test(t)) return { kind: 'unlink' }
-  const m = /^#?(\d{1,7})$/.exec(t)
-  if (m) return { kind: 'link', number: Number(m[1]) }
+  const m = /^(-?)#?(\d{1,7})$/.exec(t)
+  if (m && Number(m[2]) === 0) return m[1] ? { kind: 'unlink' } : { kind: 'link', number: 0 } // "#0": o servidor recusa
+  if (m) return { kind: m[1] ? 'remove' : 'link', number: Number(m[2]) } // V1-212 (#559): /card -15 tira só o #15
   return { kind: 'invalid', text: t.slice(0, 40) }
+}
+
+// ---------- V1-212 (#559): vínculo automático. Só o TEXTO do comando e a saída dele são lidos; nenhum arquivo é aberto ----------
+export interface ComandoSimples { palavras: string[]; depois: string }
+// Separa um comando Bash ou PowerShell em comandos simples, respeitando aspas, heredoc, here-string e comentário. Não é um interpretador:
+// o que está entre aspas (mensagem de commit, argumento do echo) continua sendo argumento e nunca vira comando.
+export function separarComandos(cmd: string): ComandoSimples[] {
+  const s = String(cmd).slice(0, 20000).replace(/\r\n/g, '\n')
+  const out: ComandoSimples[] = []
+  let palavras: string[] = []
+  let atual: string | null = null
+  const heredocs: string[] = []
+  const fimPalavra = () => { if (atual !== null) palavras.push(atual); atual = null }
+  const fimComando = (sep: string) => {
+    fimPalavra()
+    if (palavras.length) out.push({ palavras, depois: sep })
+    else if (out.length && sep !== '\n') out[out.length - 1].depois = sep // "a)\n&& b": vale o separador visível
+    palavras = []
+  }
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i], p = s[i + 1]
+    if (c === '@' && (p === '"' || p === "'") && s[i + 2] === '\n') { // here-string do PowerShell
+      const fim = s.indexOf('\n' + p + '@', i + 2)
+      atual = (atual ?? '') + s.slice(i + 3, fim < 0 ? s.length : fim)
+      i = fim < 0 ? s.length : fim + 2
+    } else if (c === "'") {
+      const fim = s.indexOf("'", i + 1)
+      atual = (atual ?? '') + s.slice(i + 1, fim < 0 ? s.length : fim)
+      i = fim < 0 ? s.length : fim
+    } else if (c === '"') {
+      let t = ''
+      for (i++; i < s.length && s[i] !== '"'; i++) {
+        if ((s[i] === '\\' || s[i] === '`') && s[i + 1] === '"') i++
+        t += s[i]
+      }
+      atual = (atual ?? '') + t
+    } else if ((c === '\\' || c === '`') && p === '\n') { fimPalavra(); i++ } // continuação de linha
+    else if (c === '\\' && (p === '"' || p === "'")) { atual = (atual ?? '') + p; i++ }
+    else if (c === '#' && atual === null) { const fim = s.indexOf('\n', i); i = (fim < 0 ? s.length : fim) - 1 }
+    else if (c === '<' && p === '<' && s[i + 2] !== '<') {
+      const m = /^<<-?[ \t]*(["']?)([A-Za-z_][\w-]*)\1/.exec(s.slice(i))
+      if (m) { fimPalavra(); heredocs.push(m[2]); i += m[0].length - 1 } else { atual = (atual ?? '') + '<<'; i++ }
+    } else if (c === '\n') {
+      fimComando('\n')
+      while (heredocs.length) { // o corpo do heredoc é texto: pula até a linha do delimitador
+        const fim = s.indexOf('\n', i + 1)
+        const linha = s.slice(i + 1, fim < 0 ? s.length : fim)
+        i = fim < 0 ? s.length : fim
+        if (linha.trim() === heredocs[0]) heredocs.shift()
+        if (fim < 0) break
+      }
+    } else if (c === ' ' || c === '\t') fimPalavra()
+    else if (c === ';') fimComando(';')
+    else if (c === '|') { if (p === '|') { fimComando('||'); i++ } else fimComando('|') }
+    else if (c === '&') {
+      if (p === '&') { fimComando('&&'); i++ }
+      else if (p === '>' || (atual !== null && atual.endsWith('>'))) atual = (atual ?? '') + c // 2>&1, &>
+      else if (atual !== null || palavras.length) fimComando('&') // no começo é o operador de chamada do PowerShell
+    } else if (c === '(' || c === ')' || ((c === '{' || c === '}') && atual === null)) fimComando(c)
+    else atual = (atual ?? '') + c
+  }
+  fimComando('')
+  return out
+}
+
+const nomeBase = (w: string): string => w.split(/[\\/]/).pop()!.toLowerCase()
+// Tira o que vem antes do programa: VAR=x, env, time, command, rtk [proxy], timeout N.
+function semPrefixos(palavras: string[]): string[] {
+  let i = 0
+  for (; i < palavras.length; i++) {
+    const w = palavras[i]
+    if (/^\w+=/.test(w) || /^(env|time|command|rtk|proxy)$/i.test(w)) continue
+    if (w === 'timeout' && /^\d/.test(palavras[i + 1] ?? '')) { i++; continue }
+    break
+  }
+  return palavras.slice(i)
+}
+
+export interface ChamadaCardLog { numero: number; etapa: string; repo?: string }
+const CARD_LOG_COM_VALOR = ['quem', 'link', 'lt', 'dev', 'qa', 'data', 'nota', 'repo'] // mesma lista do tools/card-log.mjs
+function lerCardLog(palavras: string[]): ChamadaCardLog | null {
+  let w = semPrefixos(palavras)
+  if (/^node(\.exe)?$/.test(nomeBase(w[0] ?? ''))) {
+    let i = 1
+    for (; i < w.length && w[i].startsWith('-'); i++) if (/^(-c|--check|-e|--eval|-p|--print)$/.test(w[i])) return null
+    w = w.slice(i)
+  }
+  if (nomeBase(w[0] ?? '') !== 'card-log.mjs') return null
+  const pos: string[] = []
+  let repo: string | undefined
+  for (let i = 1; i < w.length; i++) {
+    const a = w[i]
+    if (/^\d*(>|<|&>)/.test(a)) { if (/^\d*(>>?|<|&>)$/.test(a)) i++; continue } // redirecionamento
+    if (a.startsWith('-')) {
+      if (!CARD_LOG_COM_VALOR.includes(a.slice(2))) return null // --dry-run, --campos, --help, -h: ensaio, ajuda ou não registra etapa
+      if (a === '--repo') repo = w[i + 1]
+      i++
+    } else pos.push(a)
+  }
+  if (pos.length !== 2 || !/^[1-9]\d{0,5}$/.test(pos[0])) return null
+  return { numero: Number(pos[0]), etapa: pos[1], ...(repo ? { repo } : {}) }
+}
+
+// Chamadas do card-log que comprovadamente deram certo (a ferramenta já terminou sem erro). Se o comando inteiro é uma corrente de `&&`,
+// o sucesso da ferramenta basta. Com `;`, `|`, `||` ou outra construção, o código de saída pode ser de outro comando: aí a saída precisa
+// trazer a linha de histórico que o card-log só escreve quando grava.
+export function cardLogComSucesso(cmd: string, saida: string): ChamadaCardLog[] {
+  const partes = separarComandos(cmd)
+  const chamadas = partes.map(p => lerCardLog(p.palavras)).filter((c): c is ChamadaCardLog => !!c)
+  if (partes.slice(0, -1).every(p => p.depois === '&&')) return chamadas
+  return chamadas.filter(c => new RegExp(`/issues/${c.numero}#issuecomment`).test(saida) || (chamadas.length === 1 && /Histórico(: linha já registrada| atualizado:| criado:)/.test(saida)))
+}
+
+// Número do card no nome do branch (`card/15-slug`, `card/15`, `feat/15-slug`, `15-slug`), como no servidor.
+export function cardDoBranch(branch: string): number | null {
+  const m = /^(?:(?:card|feat|fix)\/)?([1-9]\d{0,5})-[A-Za-z]|^card\/([1-9]\d{0,5})$/.exec(String(branch).trim())
+  return m ? Number(m[1] ?? m[2]) : null
+}
+// Branch de card CRIADO pelo comando (`git checkout -b`, `git switch -c`, `git worktree add -b`).
+export function cardDoBranchCriado(cmd: string): number | null {
+  for (const { palavras } of separarComandos(cmd)) {
+    const w = semPrefixos(palavras)
+    if (nomeBase(w[0] ?? '') !== 'git' || !w.some(x => x === 'checkout' || x === 'switch' || x === 'worktree')) continue
+    const i = w.findIndex(x => /^-[bBcC]$/.test(x) && w.indexOf(x) > 1)
+    const n = i > 0 ? cardDoBranch(w[i + 1] ?? '') : null
+    if (n !== null) return n
+  }
+  return null
+}
+// Números de card citados na descrição ou no prompt de um sub-agente, do mais provável ao menos: "card N" / "card #N", depois "#N"
+// (sem PR e épico), depois "card/N-" (pode ser o branch de base). Quem decide se o card existe é o servidor.
+export function cardsDoTexto(texto: string): number[] {
+  const t = String(texto ?? '').slice(0, 16000)
+  const out: number[] = []
+  for (const re of [/\bcard(?:\s*#\s*|\s+)(\d{1,6})\b/gi, /(?<!(?:\bPR|pull request|[éÉe]pico)\s*)#(\d{1,6})\b/gi, /\bcard\/(\d{1,6})-/gi]) {
+    for (const m of t.matchAll(re)) { const n = Number(m[1]); if (n > 0 && !out.includes(n)) out.push(n) }
+  }
+  return out.slice(0, 6)
 }
 
 // V1-75 (#293): erro que o servidor devolve em POST /api/board/link, no idioma do plugin. Em português: o `error` como veio (ou "o servidor
@@ -665,6 +805,7 @@ export const perguntarSchema = (): Record<string, unknown> => ({
     pergunta: { type: 'string', description: tr('A pergunta ao usuário, objetiva e terminando em ponto de interrogação.') },
     opcoes: { type: 'array', items: { type: 'string' }, maxItems: 4, description: tr('De 2 a 4 respostas possíveis (rótulos curtos). Sem opções, o usuário responde em texto livre.') },
     header: { type: 'string', description: tr('Rótulo curto (até 12 caracteres) ao lado da pergunta.') },
+    imagens: imagensSchema(), // V1-215 (#562)
     prazoSegundos: { type: 'number', description: tr('Quanto esperar pela resposta, em segundos (padrão {padrao}, máximo {maximo}). Vencido, a ferramenta devolve "sem resposta".', { padrao: PERGUNTAR_PRAZO_PADRAO_S, maximo: PERGUNTAR_PRAZO_MAX_S }) },
   },
   required: ['pergunta'],
@@ -802,6 +943,7 @@ export const pedirSchema = (): Record<string, unknown> => ({
     },
     recomendada: { type: 'string', description: tr('O rótulo (exatamente como em "opcoes") da opção que você recomenda (opcional).') },
     contexto: { type: 'string', maxLength: 1000, description: tr('Por que a decisão é necessária e o que está em jogo (opcional).') },
+    imagens: imagensSchema(), // V1-215 (#562)
     prazoSegundos: { type: 'number', description: tr('Quanto esperar pela resposta, em segundos (padrão {padrao}, máximo {maximo}). Vencido, a ferramenta devolve "sem resposta".', { padrao: PEDIR_PRAZO_PADRAO_S, maximo: PEDIR_PRAZO_MAX_S }) },
   },
   required: ['pergunta', 'opcoes'],
@@ -1235,8 +1377,8 @@ export function profileInfo(subagentType: unknown): ProfileInfo | null {
 export type CastSource = 'projeto' | 'usuario' | 'plugin' | 'plugin-terceiro'
 // V1-102 (#345): `plugin` é o nome do plugin de terceiro, usado só com source `plugin-terceiro`.
 export type CastDir = { dir: string; source: CastSource; plugin?: string }
-export type AgentFile = { name: string; description: string; model: string; tools: string[] | null }
-export type CastEntry = { name: string; description: string; model: string; tools: string[] | null; source: CastSource; role?: string }
+export type AgentFile = { name: string; description: string; model: string; effort: string; tools: string[] | null }
+export type CastEntry = { name: string; description: string; model: string; effort: string; tools: string[] | null; source: CastSource; role?: string }
 
 export const CAST_MAX_FILES = 100
 export const CAST_MAX_BYTES = 8 * 1024
@@ -1257,10 +1399,10 @@ const splitList = (s: string): string[] =>
     .map(x => unquote(x))
     .filter(Boolean)
 
-// Frontmatter YAML simples de um perfil (`---` ... `---`): name, description, model e tools. `tools` ausente = null (herda tudo).
+// Frontmatter YAML simples de um perfil (`---` ... `---`): name, description, model, effort (V1-166, #484) e tools. `tools` ausente = null (herda tudo).
 // Aceita `tools: A, B`, `tools: [A, B]` e lista YAML (`- A` por linha). Sem frontmatter devolve campos vazios.
 export function parseAgentFile(texto: unknown): AgentFile {
-  const out: AgentFile = { name: '', description: '', model: '', tools: null }
+  const out: AgentFile = { name: '', description: '', model: '', effort: '', tools: null }
   const src = String(texto ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
   if (!src.startsWith('---\n')) return out
   const end = src.indexOf('\n---', 4)
@@ -1283,10 +1425,12 @@ export function parseAgentFile(texto: unknown): AgentFile {
       continue
     }
     if (block.length) val = block.map(b => b.replace(/^-\s*/, '')).join(' ')
+    if (key === 'model' || key === 'effort') val = val.replace(/(^|\s+)#.*$/, '') // comentário do YAML no fim da linha
     val = unquote(val)
     if (key === 'name') out.name = val
     else if (key === 'description') out.description = val
     else if (key === 'model') out.model = val
+    else if (key === 'effort') out.effort = val
   }
   return out
 }
@@ -1379,7 +1523,7 @@ export async function listCast(fs: CastFs, dirs: CastDir[]): Promise<{ cast: Cas
       seen.add(chave.toLowerCase())
       if (out.length >= CAST_MAX_FILES) continue // só conta
       const role = terceiro ? undefined : PROFILE_ROLE[base.toLowerCase()] // office-* de outro plugin não é o nosso
-      const e: CastEntry = { name, description: a.description, model: a.model, tools: a.tools, source }
+      const e: CastEntry = { name, description: a.description, model: a.model, effort: a.effort, tools: a.tools, source }
       if (role) e.role = role
       out.push(e)
     }
@@ -1621,6 +1765,7 @@ export function manualGerente(projeto: string, sessionId = ''): string {
     tr('## Seu papel'),
     tr('- Orquestre: quebre o trabalho em cards, mantenha o board (ou a lista de cards) em dia e acompanhe cada frente. Não escreva código de feature você mesmo: delegue a um LT.'),
     tr('- Leve as decisões ao usuário pela ferramenta `PedirDecisao` do escritório. Se ela não estiver disponível, pergunte em texto com opções numeradas.'),
+    tr('- Quando a decisão depender de ver algo (tela, desenho, gráfico), mande as imagens no campo `imagens` da `PedirDecisao`, com legenda: o usuário vê e responde no mesmo cartão. O envio pelo app fica só como reserva, para a imagem que o resultado disser que ele não viu.'),
     '',
     tr('## Líderes Técnicos (LTs)'),
     tr('- Cada LT cuida de **até 2 cards por vez**. Dê um segundo card só se os dois forem pequenos e da mesma área, com um sub-agente por card. Card grande ou de outra área pede um LT novo.'),

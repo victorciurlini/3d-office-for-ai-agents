@@ -31,7 +31,17 @@ claude plugin marketplace add victorciurlini/3d-office-for-ai-agents
 claude plugin install escritorio-agentes@escritorio-agentes
 ```
 
-To pin a version, use the tag: `claude plugin marketplace add victorciurlini/3d-office-for-ai-agents#v1.4.0`. A pinned install stays on that version: new versions don't arrive, even though the office may still tell you there is one.
+To pin a version, use the tag: `claude plugin marketplace add victorciurlini/3d-office-for-ai-agents#v1.5.0`. A pinned install stays on that version: new versions don't arrive. When there is one, the office tells you and shows the commands to switch.
+
+To stop pinning, remove the marketplace and add it again without the tag:
+
+```bash
+claude plugin marketplace remove escritorio-agentes
+claude plugin marketplace add victorciurlini/3d-office-for-ai-agents
+claude plugin install escritorio-agentes@escritorio-agentes
+```
+
+The first command uninstalls the plugin and the last one installs it again; the `~/.escritorio-agentes` folder is not deleted. If you had installed the plugin for one project only, it moves to your user.
 
 After installing, open a new Claude Code session (or run `/reload-plugins`).
 
@@ -39,7 +49,7 @@ After installing, open a new Claude Code session (or run `/reload-plugins`).
 
 There are four ways to get a new version, or to hear about one.
 
-1. **The notice in the office.** In the live office, the `v<version>` badge shows the version in use. When a newer version exists, "new: X" and an **Update** button appear. The ↻ button checks again. Clicking Update opens a confirmation that shows the commands; nothing runs until you confirm.
+1. **The notice in the office.** In the live office, the `v<version>` badge shows the version in use. When a newer version exists, "new: X" and an **Update** button appear. The ↻ button checks again; while the tab is open, the office also checks every 6 hours and shows a notice you can dismiss. Clicking Update opens a confirmation that shows the commands; nothing runs until you confirm.
 
    ![Version badge, new-version notice, and Update button at the top of the office](imagens/07-atualizacao.png)
 
@@ -88,6 +98,8 @@ On screen the badges are **PM** and **TL**. The command arguments `gp` and `lt` 
 
 *Click a character to open its panel: context used, live activity, and the instruction field.*
 
+The expand button in the panel header opens a larger view, with the conversation in chat bubbles next to the details. Simple decisions can be answered right there.
+
 - `/escritorio lt` (or `tl`): opens the office without promoting, returns the session to Tech Lead (TL), and saves the project's preference (the command and the button stop promoting).
 - `/escritorio gp` (or `pm`): promotes again and clears the preference.
 - `/office` does the same as `/escritorio`.
@@ -104,7 +116,8 @@ Everything that waits for you appears in the office (in the "glass room", next t
 - **Permissions:** the card has **Allow** and **Deny** buttons.
 - **Questions** (`AskUserQuestion`) and the plugin tools `PerguntarAoUsuario` ("ask the user"; any agent, including background subagents, asks and waits; default timeout of 10 minutes) and `PedirDecisao` ("request a decision"; 2 to 4 options with a description and one recommended; default timeout of 15 minutes). When the timeout passes, the tool returns "sem resposta" (no answer).
 - **Waiting for you**: when the Claude Desktop "next step" box, or a turn that ends with a question, leaves the session waiting, the request also appears in the office. Answering there sends the text to the session as a message.
-- The **🙋 Decisions** tab lists the pending requests.
+- **Images:** an agent can send up to 6 images with a question or decision. They appear as thumbnails on the card, and a click enlarges them.
+- The **🙋 Decisions** tab lists the pending requests. Its **Notify me when I am needed** button turns on system notifications while the office is out of sight.
 - **Auto, bypass, and dontAsk modes don't produce permission cards.** That's expected: in those modes Claude Code already decides.
 
 ### Tools only the Claude app can approve

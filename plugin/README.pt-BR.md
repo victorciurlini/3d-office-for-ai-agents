@@ -20,7 +20,7 @@ Requer o Claude Code 2.1.275 ou mais novo e o Node.js 18 ou mais novo no PATH (h
 | `/escritorio po` | Abre o escritório e marca a sessão como PO (Product Owner), sem mexer na preferência do `lt`. |
 | `/escritorio link` | Só mostra um endereço de uso único (10 min) para abrir à mão, sem abrir o navegador nem promover a GP. |
 | `/escritorio nome <nome>` (ou `/office name <name>`) | Dá nome a esta sessão no escritório (até 60 caracteres): o personagem mostra o nome no lugar de "Líder xxxx". Sem nome, mostra o atual; `--limpar` tira. Não abre o escritório nem promove a GP, e o nome sobrevive ao reinício do servidor. Uma sessão aberta com nome em **Nova sessão** já nasce com ele. |
-| `/card <N>` | Vincula a sessão ao card N do Kanban (`/card 0`, `/card none` ou `/card unlink` desvincula). |
+| `/card <N>` | Acrescenta o card N do Kanban à sessão (ela pode ter vários); `/card -N` tira um; `/card 0`, `/card none` ou `/card unlink` desvincula todos. A sessão que roda `card-log N assumido` com sucesso é vinculada sozinha. |
 
 `pm` (Project Manager) e `tl` (Tech Lead) são as siglas em inglês de `gp` e `lt`; as duas grafias funcionam. O `/office` faz o mesmo que o `/escritorio`. Se você já tem um comando `/office`, o seu prevalece e só o `/escritorio` é registrado.
 
@@ -55,11 +55,15 @@ As quatro ferramentas entram no pool de todos os agentes, sub-agentes em segundo
 
 ### `PerguntarAoUsuario`
 
-Parâmetros: `pergunta`, `opcoes`, `header`, `prazoSegundos`. Qualquer agente pode chamá-la para perguntar ao usuário e esperar: a pergunta aparece na sala de vidro (no personagem de quem perguntou) e no chat; vale a primeira resposta. Prazo padrão de 10 minutos (máximo de 20); vencido, devolve "sem resposta". Com o escritório fechado, o aviso sai por toast e notificação do Claude, e o diálogo do chat responde.
+Parâmetros: `pergunta`, `opcoes`, `header`, `imagens`, `prazoSegundos`. Qualquer agente pode chamá-la para perguntar ao usuário e esperar: a pergunta aparece na sala de vidro (no personagem de quem perguntou) e no chat; vale a primeira resposta. Prazo padrão de 10 minutos (máximo de 20); vencido, devolve "sem resposta". Com o escritório fechado, o aviso sai por toast e notificação do Claude, e o diálogo do chat responde.
 
 ### `PedirDecisao`
 
-Parâmetros: `pergunta`, `opcoes` (de 2 a 4, com descrição), `recomendada`, `contexto`, `prazoSegundos`. É a forma de o Gerente de Projeto e dos LTs pedirem uma decisão: aparece na sala de vidro e no chat, e vale a primeira resposta (prazo padrão de 15 minutos). No terminal, a pergunta e a decisão aparecem num painel do plugin (botões e campo de texto livre) que fecha sozinho quando o escritório responde, desde que o terminal tenha 144 colunas ou mais; mais estreito, no Desktop e nas demais superfícies segue o seletor nativo (que não fecha sozinho, limitação do host).
+Parâmetros: `pergunta`, `opcoes` (de 2 a 4, com descrição), `recomendada`, `contexto`, `imagens`, `prazoSegundos`. É a forma de o Gerente de Projeto e dos LTs pedirem uma decisão: aparece na sala de vidro e no chat, e vale a primeira resposta (prazo padrão de 15 minutos). No terminal, a pergunta e a decisão aparecem num painel do plugin (botões e campo de texto livre) que fecha sozinho quando o escritório responde, desde que o terminal tenha 144 colunas ou mais; mais estreito, no Desktop e nas demais superfícies segue o seletor nativo (que não fecha sozinho, limitação do host).
+
+### Imagens na decisão e na pergunta
+
+`imagens` é uma lista de até 6 `{ caminho, legenda }`: o usuário vê as miniaturas no cartão do escritório, amplia e responde ali mesmo. Vale PNG, JPEG, GIF ou WebP de até 5 MB, num arquivo desta máquina; SVG, link simbólico e pasta de rede não são aceitos. A imagem que falha vira um aviso no cartão, a decisão sai do mesmo jeito e a ferramenta diz ao agente o que o usuário não viu. O caminho não vai ao escritório, e a cópia é apagada quando a pergunta fecha. A caixa do app continua só com texto. Com o servidor de uma versão anterior, a decisão sai sem imagens, com um aviso: reinicie o servidor.
 
 ### `ProporSessao`
 
@@ -120,6 +124,8 @@ Perguntas, dúvidas e decisões seguem pelo escritório. **Abrir sessão** tem n
 ## Atualizar pelo escritório
 
 No escritório ao vivo, ao lado do selo `v<versão>`, aparece "nova: X" e o botão **Atualizar** quando há uma versão mais nova do plugin (o botão ↻ verifica de novo). O clique abre uma confirmação com o que vai rodar; nada é executado sem ela. Depois de atualizar, reinicie o servidor do escritório e rode `/reload-plugins` (ou abra uma sessão nova).
+
+A tela verifica de novo sozinha a cada 6 horas (e ao voltar à aba depois disso). Quando há versão nova, aparece também um aviso no canto; dispensado (×), ele não volta para a mesma versão, e o botão no topo continua. Se a versão nova já está instalada e falta reiniciar, o aviso diz isso. Se o marketplace foi adicionado com `#tag` ou `#branch`, `update` não traz a versão nova: o aviso mostra os comandos, que removem o marketplace, adicionam de novo e instalam o plugin (a pasta `~/.escritorio-agentes` não é apagada).
 
 ## Perfis de agentes
 

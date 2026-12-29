@@ -20,7 +20,7 @@ Requires Claude Code 2.1.275 or newer and Node.js 18 or newer on your PATH (http
 | `/escritorio po` | Opens the office and marks the session as PO (Product Owner), without touching the `lt` preference. |
 | `/escritorio link` | Only shows a one-time address (10 min) to open by hand, without opening the browser or promoting to PM. |
 | `/escritorio nome <name>` (or `/office name <name>`) | Names this session in the office (up to 60 characters): the character shows it instead of "Lead xxxx". Without a name it shows the current one; `--clear` removes it. It doesn't open the office or promote to PM, and the name survives a server restart. A session opened with a name in **New session** already starts with it. |
-| `/card <N>` | Links the session to board card N (`/card 0`, `/card none`, or `/card unlink` unlinks it). |
+| `/card <N>` | Adds board card N to the session (a session can hold several); `/card -N` removes one; `/card 0`, `/card none`, or `/card unlink` removes all. A session that runs `card-log N assumido` successfully is linked on its own. |
 
 On screen the badges say PM and TL. The arguments `gp` and `lt` are the Portuguese initials for Project Manager and Tech Lead; `pm` and `tl` are the English ones, and both spellings work. `/office` does the same as `/escritorio`. If you already have a command named `/office`, yours wins and only `/escritorio` is registered.
 
@@ -55,11 +55,15 @@ All four tools are available to every agent, including background subagents.
 
 ### `PerguntarAoUsuario`
 
-Parameters: `pergunta`, `opcoes`, `header`, `prazoSegundos`. Any agent can call it to ask the user and wait: the question appears in the glass room (next to the character that asked) and in the chat; the first answer wins. Default timeout of 10 minutes (maximum of 20); when it passes, it returns "sem resposta" (no answer). With the office closed, you get a toast and a Claude notification, and you answer in the chat dialog.
+Parameters: `pergunta`, `opcoes`, `header`, `imagens`, `prazoSegundos`. Any agent can call it to ask the user and wait: the question appears in the glass room (next to the character that asked) and in the chat; the first answer wins. Default timeout of 10 minutes (maximum of 20); when it passes, it returns "sem resposta" (no answer). With the office closed, you get a toast and a Claude notification, and you answer in the chat dialog.
 
 ### `PedirDecisao`
 
-Parameters: `pergunta`, `opcoes` (2 to 4, with a description), `recomendada`, `contexto`, `prazoSegundos`. It is how the Project Manager and the Tech Leads ask for a decision: it appears in the glass room and in the chat, and the first answer wins (default timeout of 15 minutes). In the terminal, the question and the decision appear in a plugin panel (buttons and a free-text field) that closes on its own when the office answers, as long as the terminal is 144 columns or wider; narrower, and on Desktop and the other surfaces, the native selector stays (it doesn't close on its own, a limitation of the host).
+Parameters: `pergunta`, `opcoes` (2 to 4, with a description), `recomendada`, `contexto`, `imagens`, `prazoSegundos`. It is how the Project Manager and the Tech Leads ask for a decision: it appears in the glass room and in the chat, and the first answer wins (default timeout of 15 minutes). In the terminal, the question and the decision appear in a plugin panel (buttons and a free-text field) that closes on its own when the office answers, as long as the terminal is 144 columns or wider; narrower, and on Desktop and the other surfaces, the native selector stays (it doesn't close on its own, a limitation of the host).
+
+### Images on decisions and questions
+
+`imagens` is a list of up to 6 `{ caminho, legenda }` (path and caption): the user sees the thumbnails on the office card, enlarges them and answers right there. PNG, JPEG, GIF or WebP of up to 5 MB, from a file on this machine; SVG, symbolic links and network folders are not accepted. An image that fails becomes a notice on the card, the decision goes out all the same, and the tool tells the agent what the user did not see. The path is not sent to the office, and the copy is deleted when the question closes. The app dialog still shows text only. With a server from an earlier version, the decision goes out without images, with a notice: restart the server.
 
 ### `ProporSessao`
 
@@ -120,6 +124,8 @@ Questions and decisions still go through the office. **Opening a session** has i
 ## Updating from the office
 
 In the live office, next to the `v<version>` badge, "new: X" and the **Update** button appear when there is a newer plugin version (the ↻ button checks again). Clicking opens a confirmation with what will run; nothing runs without it. After updating, restart the office server and run `/reload-plugins` (or open a new session).
+
+The office checks again on its own every 6 hours (and when you return to the tab after that). When there is a newer version, a notice also appears in the corner; once dismissed (×) it does not come back for the same version, and the button at the top stays. If the new version is already installed and only a restart is missing, the notice says so. If the marketplace was added with `#tag` or `#branch`, `update` does not bring the new version: the notice shows the commands that remove the marketplace, add it again and install the plugin (the `~/.escritorio-agentes` folder is not deleted).
 
 ## Agent profiles
 

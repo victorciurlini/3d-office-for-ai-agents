@@ -8,13 +8,14 @@ import crypto from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { createGithubSync, isSpareCwd } from './github-sync.mjs'
-import { criarChecagem, planejar, executar, AtualizarErro, PROXIMOS_PASSOS_MSG, ACOES } from './atualizar.mjs'
+import { criarChecagem, planejar, executar, AtualizarErro, PROXIMOS_PASSOS_MSG, ACOES, fixacaoDe } from './atualizar.mjs'
 import { msg, detalhe, expandir } from './mensagens.mjs'
 import { ehAvisoAutomatico } from './avisos.mjs'
-import { prepararPerfil, gravarPerfil, CAMPOS_DE_CAMINHO } from './perfis.mjs'
+import { prepararPerfil, gravarPerfil, prepararModelo, gravarModelo, CAMPOS_DE_CAMINHO } from './perfis.mjs'
 import { definirIdioma, resolverIdioma, termo } from './idioma.mjs'
 import { criarUso, tetoDeLinhas, DIMENSOES as DIMENSOES_DO_USO } from './uso.mjs'
 import { comCusto, carregarPrecos } from './precos.mjs'
+import { criarAnexos, lerCorpoBinario, imagensDaPergunta, idDeAnexo, AnexoErro } from './anexos.mjs'
 import { buildLaunch, resolveClaude, childEnv, EFFORTS_LANCADOR, envHasApiVars, LAUNCH_COOLDOWN_MS, LaunchError, buildKill, killTree, runFile, buildDesktop, validateName, validatePapel, validatePrompt, validateModel, validateEffort } from './launch.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -57,6 +58,11 @@ function versaoRegistrada() {
     return k ? ver(lista(k)[0]) : null
   } catch { return null }
 }
+// V1-194 (#526): o marketplace em uso está fixado num ref? known_marketplaces.json fica na pasta plugins/ que contém o cache.
+function marketplaceFixado() {
+  const m = /^(.*[\\/]plugins)[\\/]cache[\\/]/i.exec(HERE)
+  return m && canalDe(HERE) === 'marketplace' ? fixacaoDe(path.join(m[1], 'known_marketplaces.json'), marketplaceDe(HERE)) : null
+}
 const checarVersao = criarChecagem()
 let atualizando = false
 const HOST = '127.0.0.1'
@@ -97,6 +103,8 @@ const DECISOES_LOG = process.env.ESCRITORIO_DECISOES_LOG || path.join(DIR, 'deci
 const PENDING_FILE = process.env.ESCRITORIO_PENDING_FILE || path.join(DIR, 'pending-questions.json')
 const DECISOES_LOG_MAX = Number(process.env.ESCRITORIO_DECISOES_LOG_MAX) > 0 ? Number(process.env.ESCRITORIO_DECISOES_LOG_MAX) : 1024 * 1024
 const RESTORE_GRACE_MS = (Number(process.env.ESCRITORIO_RESTORE_GRACE_SEG) > 0 ? Number(process.env.ESCRITORIO_RESTORE_GRACE_SEG) : 60) * 1000
+// V1-215 (#562): imagens das decisões e perguntas, só nesta máquina (server/anexos.mjs)
+const anexos = criarAnexos({ dir: path.join(DIR, 'anexos'), ...(Number(process.env.ESCRITORIO_ANEXOS_TTL_SEG) > 0 ? { ttlMs: Number(process.env.ESCRITORIO_ANEXOS_TTL_SEG) * 1000 } : {}), ...(Number(process.env.ESCRITORIO_ANEXOS_TOTAL_MAX) > 0 ? { totalMax: Number(process.env.ESCRITORIO_ANEXOS_TOTAL_MAX) } : {}) })
 const PERSIST_KINDS = ['ask', 'decision', 'waiting']
 const PERSIST_MAX = 100
 const WAITING_MAX_AGE_MS = 24 * 3600 * 1000
@@ -252,7 +260,7 @@ function snapshotEvents(pr) {
 const validKey = (k) => typeof k === 'string' && /^[a-zA-Z0-9._-]{1,120}$/.test(k)
 
 function publicQuestion(q) {
-  return { id: q.id, project: q.project, session: q.session, agentId: q.agentId, kind: q.kind, tool: q.tool, target: q.target, toolUseId: q.toolUseId, title: q.title, questions: q.questions, options: q.options, files: q.files, status: q.status, answers: q.answers, answeredBy: q.answeredBy, createdAt: q.createdAt, answeredAt: q.answeredAt, expiresAt: q.expiresAt, closedReason: q.closedReason, recommended: q.recommended, context: q.context, allowFreeText: q.allowFreeText, onlyInApp: q.onlyInApp === true, appLink: q.appLink || null, novaSessao: q.novaSessao === true, sessaoTitulo: q.sessaoTitulo || '', ...(q.proposal ? { proposal: publicProposal(q.proposal) } : {}) }
+  return { id: q.id, project: q.project, session: q.session, agentId: q.agentId, kind: q.kind, tool: q.tool, target: q.target, toolUseId: q.toolUseId, title: q.title, questions: q.questions, options: q.options, files: q.files, ...(q.images && q.images.length ? { images: q.images } : {}), status: q.status, answers: q.answers, answeredBy: q.answeredBy, createdAt: q.createdAt, answeredAt: q.answeredAt, expiresAt: q.expiresAt, closedReason: q.closedReason, recommended: q.recommended, context: q.context, allowFreeText: q.allowFreeText, onlyInApp: q.onlyInApp === true, appLink: q.appLink || null, novaSessao: q.novaSessao === true, sessaoTitulo: q.sessaoTitulo || '', ...(q.proposal ? { proposal: publicProposal(q.proposal) } : {}) }
 }
 // V1-90 (#327): o cartão mostra tudo, inclusive o prompt inteiro e a pasta resolvida pelo servidor.
 function publicProposal(p) {
@@ -304,8 +312,13 @@ function restaurarPendentes() {
   const restauradas = []
   for (const x of lista.slice(-PERSIST_MAX)) {
     if (!x || typeof x !== 'object' || !/^[A-Za-z0-9]+$/.test(x.id) || !validKey(x.project) || !PERSIST_KINDS.includes(x.kind) || x.status !== 'pending') continue
-    if ((x.expiresAt && x.expiresAt <= now) || (x.kind === 'waiting' && now - x.createdAt > WAITING_MAX_AGE_MS)) { logDecisao('fechamento', 'prazo', x); continue }
+    if ((x.expiresAt && x.expiresAt <= now) || (x.kind === 'waiting' && now - x.createdAt > WAITING_MAX_AGE_MS)) {
+      if (Array.isArray(x.images)) { imagensDaPergunta(x.images, { anexos, project: x.project, dono: x.id }); anexos.soltar(x.id) } // V1-215 (#562): venceu com o servidor fora
+      logDecisao('fechamento', 'prazo', x)
+      continue
+    }
     const q = { ...x, _restored: true }
+    if (q.images) q.images = imagensDaPergunta(q.images, { anexos, project: q.project, dono: q.id }) // V1-215 (#562): as imagens voltam junto
     const pr = proj(q.project)
     pr.questions.set(q.id, q)
     questionIndex.set(q.id, { key: q.project, q })
@@ -331,12 +344,19 @@ function restaurarPendentes() {
   }, RESTORE_GRACE_MS).unref()
 }
 
+// V1-215 (#562): a pergunta acabou: os arquivos saem do disco; no histórico fica só a legenda.
+function soltarImagens(q) {
+  if (!q.images || !q.images.length) return
+  anexos.soltar(q.id)
+  q.images = q.images.map((x) => (x.id ? { tipo: x.tipo, legenda: x.legenda } : x))
+}
 // V1-18 (#178): fecha uma pergunta pendente (resposta de quem não passou pelo POST /api/answers) e acorda o long-poll.
 // V1-204 (#549): `motivo` (closedReason) diz por que fechou, sem mudar os valores de `answeredBy`.
 function closeQuestion(key, q, by, answers, motivo) {
   if (q.status !== 'pending') return false
   q.status = 'answered'; q.answers = answers; q.answeredBy = by; q.answeredAt = Date.now()
   q.closedReason = motivo || (by === 'office' ? 'escritorio' : by === 'superseded' ? 'superseded' : by === 'expired' ? 'prazo' : 'chat')
+  soltarImagens(q)
   logDecisao('fechamento', q.closedReason, q)
   if (PERSIST_KINDS.includes(q.kind)) savePending()
   broadcast(key, 'answer', publicQuestion(q))
@@ -762,6 +782,8 @@ const APPEARANCE_ENUMS = {
   shirt: ['role', '#2F5DA8', '#D14B4B', '#3C8C5A', '#E2A33A', '#7B5BC4', '#4A4F5C', '#E8E2D4', '#2FA3A8'],
   special: ['none', 'dgeison'],
   beard: ['none', 'mustache', 'full'],
+  top: ['tee', 'dress_shirt', 'hoodie'],
+  bottom: ['pants', 'shorts', 'overalls'],
 }
 const papelDeAparencia = (r) => r === 'manager' || r === 'po' || papelAceito(r) // ids de CONFIG.ROLES (embutidos e personalizados)
 const APPEARANCE_KINDS = ['session', 'profile', 'role']
@@ -911,6 +933,7 @@ function cleanCast(list) {
       name,
       description: typeof e.description === 'string' ? e.description.trim().slice(0, 400) : '',
       model: typeof e.model === 'string' ? e.model.trim().slice(0, 60) : '',
+      effort: typeof e.effort === 'string' ? e.effort.trim().slice(0, 20) : null, // V1-166 (#484): '' = segue a sessão; null = plugin antigo, não informou
       tools,
       source: CAST_SOURCES.includes(e.source) ? e.source : 'plugin',
       role: papelAceito(e.role) ? e.role : null,
@@ -949,6 +972,16 @@ function acrescentarAoElenco(key, entrada) {
   broadcast(key, 'cast', { cast: pr.cast, total: pr.castTotal })
 }
 
+// V1-166 (#484): modelo e esforço recém-gravados. O perfil do usuário vale em todos os projetos; o do projeto, só no dele.
+function atualizarModeloNoElenco(key, { onde, name, model, effort }) {
+  for (const k of onde === 'usuario' ? [...projects.keys()] : [key]) {
+    const pr = proj(k)
+    if (!pr.cast.some((e) => e.source === onde && e.name === name)) continue
+    pr.cast = pr.cast.map((e) => (e.source === onde && e.name === name ? { ...e, model: model.slice(0, 60), effort: effort.slice(0, 20) } : e))
+    broadcast(k, 'cast', { cast: pr.cast, total: pr.castTotal })
+  }
+}
+
 // ---------- sessões ----------
 const numOrNull = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 // V1-23 (#188): ferramentas abertas (tool.start sem tool.end de mesmo callId), por sessão (s._tools: chave agentId|callId).
@@ -969,7 +1002,28 @@ function hasOpenTool(s, now) { return !!s._tools && [...s._tools.values()].some(
 function segundoPlanoDe(s, now) { return s.segundoPlano > 0 && !(TOOL_MAX_MS > 0 && now - (s.segundoPlanoTs || 0) > TOOL_MAX_MS) ? s.segundoPlano : 0 }
 function publicSession(s) {
   const now = Date.now()
-  return { id: s.id, launched: launched.has(s.id), ...(launched.get(s.id)?.modelRequested ? { modelRequested: launched.get(s.id).modelRequested } : {}), ...(launched.get(s.id)?.effortRequested ? { effortRequested: launched.get(s.id).effortRequested } : {}), ...(s.effort ? { effort: s.effort } : {}), role: roleOf(s.project, s.id), model: s.model || null, cwd: s.cwd || null, title: s.title || null, ...(typeof s.compactVia === 'string' ? { compactVia: s.compactVia } : {}), startedAt: s.startedAt, lastTs: s.lastTs, idle: s.idle, paradoDesde: s.paradoDesde || null, segundoPlano: segundoPlanoDe(s, now), stale: isStale(s, now), ended: s.ended, context: s.context, tool: openToolOf(s, null, now), agents: s.agents.map(({ _ts, endReason: _er, ...a }) => ({ ...a, tool: openToolOf(s, a.agentId, now) })), prompts: s.prompts.map((p) => ({ ...p })) }
+  return { id: s.id, launched: launched.has(s.id), ...(launched.get(s.id)?.modelRequested ? { modelRequested: launched.get(s.id).modelRequested } : {}), ...(launched.get(s.id)?.effortRequested ? { effortRequested: launched.get(s.id).effortRequested } : {}), ...(s.effort ? { effort: s.effort } : {}), role: roleOf(s.project, s.id), model: s.model || null, cwd: s.cwd || null, title: s.title || null, ...(typeof s.compactVia === 'string' ? { compactVia: s.compactVia } : {}), startedAt: s.startedAt, lastTs: s.lastTs, idle: s.idle, paradoDesde: s.paradoDesde || null, segundoPlano: segundoPlanoDe(s, now), stale: isStale(s, now), ended: s.ended, context: s.context, tool: openToolOf(s, null, now), agents: s.agents.map(({ _ts, endReason: _er, _cardLog, _cardCands, ...a }) => ({ ...a, ...cardDoAgente(s.project, { _cardLog, _cardCands }), tool: openToolOf(s, a.agentId, now) })), prompts: s.prompts.map((p) => ({ ...p })) }
+}
+// V1-212 (#559): card do sub-agente, só para exibição (não é vínculo de sessão e nada vai ao GitHub). O do `card-log` dele vence e vale
+// mesmo que o quadro em cache ainda não o tenha; o lido da descrição, do branch ou do prompt só vale se existir no quadro, na ordem
+// recebida. É resolvido a cada envio: o quadro pode carregar depois do agent.start.
+const CARD_FONTES = ['descricao', 'branch', 'prompt']
+const CARD_CANDS_MAX = 6
+const numeroDeCard = (n) => Number.isInteger(n) && n >= 1 && n <= 999999
+function anotarCard(a, d) {
+  if (numeroDeCard(d.cardLog)) a._cardLog = d.cardLog
+  if (!Array.isArray(d.cardCands)) return
+  const novos = d.cardCands.slice(0, CARD_CANDS_MAX * 2).filter((c) => c && numeroDeCard(c.n) && CARD_FONTES.includes(c.fonte)).map((c) => ({ n: c.n, fonte: c.fonte }))
+  const todos = [...(a._cardCands || []), ...novos].filter((c, i, l) => l.findIndex((x) => x.n === c.n) === i)
+  a._cardCands = todos.sort((x, y) => CARD_FONTES.indexOf(x.fonte) - CARD_FONTES.indexOf(y.fonte)).slice(0, CARD_CANDS_MAX)
+}
+function cardDoAgente(key, a) {
+  if (a._cardLog) return { cardNumber: a._cardLog, cardKey: sync.cardByNumber(key, a._cardLog)?.key || null, cardSource: 'card-log' }
+  for (const c of a._cardCands || []) {
+    const hit = sync.cardByNumber(key, c.n)
+    if (hit) return { cardNumber: c.n, cardKey: hit.key, cardSource: c.fonte }
+  }
+  return {}
 }
 function isStale(s, now) { return !s.ended && STALE_MS > 0 && now - s.lastTs > STALE_MS && !hasOpenTool(s, now) }
 function broadcastSession(key, s) { broadcast(key, 'session', { session: publicSession(s) }) }
@@ -1074,11 +1128,25 @@ function applyEvent(pr, ev) {
       if ('profile' in d) a.profile = d.profile = typeof d.profile === 'string' && d.profile.trim() ? clip(d.profile.trim(), 60) : null
       if (typeof d.prompt === 'string' && d.prompt) { a.prompt = clip(d.prompt, SUB_PROMPT_MAX); a.promptTruncated = d.promptTruncated === true || d.prompt.length > SUB_PROMPT_MAX }
       a.running = true; a._ts = ev.ts
+      // #559: os candidatos crus não seguem no evento; segue o card resolvido
+      anotarCard(a, d); delete d.cardLog; delete d.cardCands
+      Object.assign(d, cardDoAgente(s.project, a))
       if (s.agents.length > MAX_AGENTS) {
         const i = s.agents.findIndex((x) => !x.running)
         const [fora] = s.agents.splice(i >= 0 ? i : 0, 1)
         soltarInstancias(s.project, (k) => k === s.id + '/' + fora.agentId)
       }
+      break
+    }
+    // V1-212 (#559): o sub rodou o `card-log` dele, ou o branch da worktree dele apareceu. Só vale para sub-agente conhecido.
+    case 'agent.card': {
+      const id = clip(String(d.agentId || ev.agentId || ''), 80)
+      const a = s.agents.find((x) => x.agentId === id)
+      const n = d.number, fonte = d.fonte
+      for (const k of Object.keys(d)) if (k !== 'agentId') delete d[k]
+      if (!a || !numeroDeCard(n)) break
+      anotarCard(a, fonte === 'card-log' ? { cardLog: n } : { cardCands: [{ n, fonte }] })
+      Object.assign(d, cardDoAgente(s.project, a))
       break
     }
     // V1-53 (#247): o sub encerrou o turno mas segue preso a tarefa em segundo plano dele: continua vivo, marcado `esperando`
@@ -1133,7 +1201,7 @@ function forgetSession(key, id) {
   if (titleOf(key, id)) setSessionTitle(key, id, '')
   soltarInstancias(key, (k) => k === id || k.startsWith(id + '/')) // o nome do líder é o título, removido acima
   pr.events = pr.events.filter((e) => e.session !== id)
-  for (const [qid, q] of pr.questions) if (q.session === id) pr.questions.delete(qid)
+  for (const [qid, q] of pr.questions) if (q.session === id) { pr.questions.delete(qid); soltarImagens(q) }
   savePending() // V1-204 (#549): as pendentes da sessão esquecida saem do arquivo
   broadcast(key, 'session', { session: { id, forgotten: true } })
   flushAgentNames()
@@ -1157,7 +1225,7 @@ function chainResume(key, pr, ev) {
 // "LT" = sessão vinculada a um card (/card <N>) que não é o GP nem PO. Parado = ociosa, sem sub-agente vivo, sem ferramenta aberta e sem pergunta/decisão aberta.
 // Só marca (selo `paradoDesde`) e avisa o GP uma vez por período parado; nada é arquivado nem encerrado. Sem texto de prompt ou token em log.
 // V1-131 (#392): "parado" também é o LT que só espera uma mensagem, então o aviso manda conferir antes de dispensar e lembra que o
-// vínculo guarda um card por sessão (o LT pode ter outro em andamento). Tarefa em segundo plano é reconfirmada pelo batimento do plugin.
+// vínculo pode não ter todos os cards do LT (ele pode ter outro em andamento). Tarefa em segundo plano é reconfirmada pelo batimento do plugin.
 function paradoElegivel(key, pr, s, now) {
   if (s.ended || !s.idle || roleOf(key, s.id) !== 'lead') return false
   if (s.agents.some((a) => a.running) || hasOpenTool(s, now) || segundoPlanoDe(s, now) > 0) return false
@@ -1184,11 +1252,15 @@ function avisarParados(key, pr, now) {
   for (const s of due) s._paradoAvisado = true // uma vez por período, com ou sem GP vivo
   if (!gp || gp.ended || isStale(gp, now)) return
   const nome = (s) => (s.title ? clip(s.title, 60) : s.id.slice(0, 8))
-  const desc = (s) => { const c = sync.cardOfSession(key, s.id); return `${nome(s)}${c && c.number ? ` (card #${c.number})` : ''}` }
+  // #559: a sessão pode ter vários cards; o aviso cita todos
+  const desc = (s) => {
+    const ns = (sync.cardOfSession(key, s.id)?.todos || []).map((c) => c.number).filter(Boolean)
+    return `${nome(s)}${ns.length > 1 ? ` (cards ${ns.map((n) => '#' + n).join(', ')})` : ns.length ? ` (card #${ns[0]})` : ''}`
+  }
   due.sort((a, b) => a.paradoDesde - b.paradoDesde)
   const text = due.length === 1
-    ? `📋 Escritório: o LT ${desc(due[0])} está parado sem sub-agente desde ${hhmm(due[0].paradoDesde)}. Antes de agir, confira o que ele espera: fila de testes, QA, merge de outro card ou uma resposta sua. O aviso mostra um card só, e o LT pode ter outro em andamento. Só dispense-o se nada mais faltar.`
-    : `📋 Escritório: ${due.length} LTs estão parados sem sub-agente: ${due.map((s) => `${desc(s)} desde ${hhmm(s.paradoDesde)}`).join('; ')}. Antes de agir, confira o que cada um espera: fila de testes, QA, merge de outro card ou uma resposta sua. O aviso mostra um card por LT, e o LT pode ter outro em andamento. Só dispense-os se nada mais faltar.`
+    ? `📋 Escritório: o LT ${desc(due[0])} está parado sem sub-agente desde ${hhmm(due[0].paradoDesde)}. Antes de agir, confira o que ele espera: fila de testes, QA, merge de outro card ou uma resposta sua. O aviso cita os cards vinculados à sessão, e o LT pode ter outro em andamento. Só dispense-o se nada mais faltar.`
+    : `📋 Escritório: ${due.length} LTs estão parados sem sub-agente: ${due.map((s) => `${desc(s)} desde ${hhmm(s.paradoDesde)}`).join('; ')}. Antes de agir, confira o que cada um espera: fila de testes, QA, merge de outro card ou uma resposta sua. O aviso cita os cards vinculados a cada LT, e o LT pode ter outro em andamento. Só dispense-os se nada mais faltar.`
   const ins = { id: newId('i'), project: key, session: gp.id, text: clip(text, 8000), status: 'queued', createdAt: now, auto: true }
   pr.instructions.push(ins)
   broadcast(key, 'instruction', ins)
@@ -1264,6 +1336,7 @@ setInterval(lifecycleTick, tickMs).unref()
 const sync = createGithubSync({
   dir: DIR,
   broadcast,
+  aoGravarLocal: uso.registrarColunasLocais, // #493
   projectInfo(key) {
     const pr = projects.get(key)
     if (!pr) return { cwds: [], viewers: 0, liveSessions: 0, sessions: [] }
@@ -1627,7 +1700,7 @@ async function route(req, res) {
 
   if (m === 'GET' && p === '/api/versao') {
     const registro = versaoRegistrada()
-    return send(res, 200, { versao: VERSION, canal: canalDe(HERE), marketplace: marketplaceDe(HERE), registro, divergente: registro !== null && registro !== VERSION })
+    return send(res, 200, { versao: VERSION, canal: canalDe(HERE), marketplace: marketplaceDe(HERE), registro, divergente: registro !== null && registro !== VERSION, fixado: marketplaceFixado() })
   }
 
   // V1-21 (#181): versão nova e atualização (ações de lista fixa; nenhum valor do corpo vira argumento).
@@ -1637,7 +1710,7 @@ async function route(req, res) {
   if (m === 'POST' && p === '/api/versao/atualizar') {
     const b = await readBody(req)
     let plano
-    try { plano = planejar(b && b.acao, { canal: canalDe(HERE), marketplace: marketplaceDe(HERE), pastaPlugin: path.dirname(HERE) }) } catch (e) {
+    try { plano = planejar(b && b.acao, { canal: canalDe(HERE), marketplace: marketplaceDe(HERE), fixado: marketplaceFixado(), pastaPlugin: path.dirname(HERE) }) } catch (e) {
       if (e instanceof AtualizarErro) return send(res, e.code, { error: e.msg, acoes: ACOES })
       throw e
     }
@@ -1669,7 +1742,7 @@ async function route(req, res) {
     if (b.type === 'prompt' && data.source === 'user' && (!data.origin || data.origin === 'unclassified') && ehAvisoAutomatico(data.full || data.text)) data = { ...data, source: 'sistema' }
     const ev = { id: newId('e'), project: b.project, session: clip(String(b.session || ''), 80), type: clip(String(b.type || 'unknown'), 40), ts: numOrNull(b.ts) && b.ts > 0 ? b.ts : Date.now(), agentId, data }
     // V1-22 (#182): evento de sub-agente desconhecido (reinício) ou encerrado por inatividade: reabre com agent.start sintético.
-    if (agentId && ev.session && ev.type !== 'agent.start' && ev.type !== 'agent.end') {
+    if (agentId && ev.session && ev.type !== 'agent.start' && ev.type !== 'agent.end' && ev.type !== 'agent.card') { // #559: agent.card não reabre
       const s0 = pr.sessions.get(ev.session)
       const old = s0 && s0.agents.find((x) => x.agentId === agentId)
       // V1-53: fechado por `end` só reabre quando volta a agir (tool.start ou agent.wait); outros eventos tardios não
@@ -1732,6 +1805,27 @@ async function route(req, res) {
     return
   }
 
+  // --- imagens (V1-215, #562): corpo binário com limite próprio; o tipo vem do conteúdo; leitura só pelo id gerado aqui ---
+  if (m === 'POST' && p === '/api/attachments') {
+    const key = url.searchParams.get('project')
+    if (!validKey(key)) return send(res, 400, { error: msg('geral.project-invalido') })
+    const parte = Number(url.searchParams.get('parte') || 1), partes = Number(url.searchParams.get('partes') || 1)
+    try {
+      return send(res, 200, { ok: true, ...anexos.receberParte(key, { parte, partes, envio: url.searchParams.get('envio') || '' }, await lerCorpoBinario(req)) })
+    } catch (e) {
+      if (!(e instanceof AnexoErro)) throw e
+      if (res.destroyed) return
+      return send(res, e.code, { error: e.msg })
+    }
+  }
+  if (m === 'GET' && p.startsWith('/api/attachments/')) {
+    const id = p.slice('/api/attachments/'.length)
+    const a = idDeAnexo(id) ? await anexos.ler(id) : null
+    if (!a) return send(res, 404, { error: msg('anexo.desconhecido') })
+    res.writeHead(200, { 'content-type': a.tipo, 'content-length': a.dados.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'cross-origin-resource-policy': 'same-origin', 'referrer-policy': 'no-referrer' })
+    return res.end(a.dados)
+  }
+
   // --- perguntas / permissões ---
   if (m === 'POST' && p === '/api/questions') {
     const b = await readBody(req)
@@ -1783,6 +1877,7 @@ async function route(req, res) {
       }
     }
     if (kind === 'waiting') closeWaiting(b.project, pr, q.session, 'superseded') // uma por sessão
+    if (kind === 'ask' || kind === 'decision') q.images = imagensDaPergunta(b.images, { anexos, project: b.project, dono: q.id }) // V1-215 (#562)
     pr.questions.set(q.id, q)
     questionIndex.set(q.id, { key: b.project, q })
     logDecisao('publicacao', '', q)
@@ -2111,9 +2206,23 @@ async function route(req, res) {
     }
     const r = gravarPerfil(b, base.bases) // síncrono: entre a conferência e a criação exclusiva não entra outro pedido
     if (r.codigo) return send(res, r.status, { error: msgDoPerfil(r) })
-    const { name, description, model, tools, onde } = r.perfil
-    acrescentarAoElenco(b.project, { name, description, model, tools, source: onde })
+    const { name, description, model, effort, tools, onde } = r.perfil
+    acrescentarAoElenco(b.project, { name, description, model, effort: effort || '', tools, source: onde })
     return send(res, 200, { ok: true, caminho: r.caminho, name })
+  }
+
+  // V1-166 (#484): modelo e esforço de um perfil do projeto ou do usuário. Mesma regra: a prévia não grava; gravar exige o clique e o hash.
+  if (m === 'POST' && (p === '/api/perfis/modelo/previa' || p === '/api/perfis/modelo')) {
+    const gravar = p === '/api/perfis/modelo'
+    if (gravar && !cliqueDoNavegador(req)) return send(res, 403, { error: msg('lancador.so-navegador') })
+    const b = await readBody(req, MAX_PERFIL_BODY)
+    const base = basesDoPerfil(b)
+    if (base.codigo) return send(res, base.status, { error: msgDoPerfil(base) })
+    const r = gravar ? gravarModelo(b, base.bases) : prepararModelo(b, base.bases)
+    if (r.codigo) return send(res, r.status, { error: msgDoPerfil(r) })
+    if (gravar) atualizarModeloNoElenco(b.project, r)
+    const utf8 = (l) => l.map((x) => Buffer.from(x, 'latin1').toString('utf8'))
+    return send(res, 200, { ...(gravar ? { ok: true } : { previa: r.previa }), caminho: r.caminho, antes: utf8(r.antes), depois: utf8(r.depois), model: r.model, effort: r.effort })
   }
 
   if (m === 'GET' && p === '/api/state') {
@@ -2266,6 +2375,14 @@ async function route(req, res) {
     const { consentido, lendo, parcial } = uso.estado()
     return send(res, 200, comCusto({ consentido, lendo, parcial, ...r }, carregarPrecos(DIR), tetoDeLinhas(limite))) // #490: custo estimado
   }
+  // #493: tempo por coluna das tarefas de card que o painel mostra (até 50 por pedido). Única rota que busca o histórico no GitHub.
+  if (m === 'GET' && p === '/api/uso/colunas') {
+    const ids = (url.searchParams.get('ids') || '').split(',')
+    const pedidos = ids.map((id) => /^([0-9a-f]{16}|-):card:([1-9]\d{0,5})$/.exec(id))
+    if (ids.length > 50 || !pedidos.every(Boolean)) return send(res, 400, { error: msg('geral.corpo-invalido') })
+    const r = await uso.colunas(pedidos.map(([id, projetoId, card]) => ({ id, projetoId, card: Number(card) })), sync.quadrosDoHistorico(), sync.buscarHistorico)
+    return r ? send(res, 200, r) : send(res, 500, uso.estado())
+  }
   // Consentir e apagar são do usuário: só o clique no navegador (um agente com o token leva 403).
   if (m === 'POST' && p === '/api/uso/consentimento') {
     if (!cliqueDoNavegador(req)) return send(res, 403, { error: msg('lancador.so-navegador') })
@@ -2273,6 +2390,10 @@ async function route(req, res) {
     if (!b || b.consentir !== true) return send(res, 400, { error: msg('geral.corpo-invalido') })
     if (!(await uso.consentir())) return send(res, 500, uso.estado())
     return send(res, 200, uso.estado())
+  }
+  if (m === 'POST' && p === '/api/uso/aviso') { // #493: o painel mostrou o aviso das colunas
+    if (!cliqueDoNavegador(req)) return send(res, 403, { error: msg('lancador.so-navegador') })
+    return send(res, uso.avisoVisto() ? 200 : 500, uso.estado())
   }
   if (m === 'POST' && p === '/api/uso/apagar') {
     if (!cliqueDoNavegador(req)) return send(res, 403, { error: msg('lancador.so-navegador') })
@@ -2303,7 +2424,10 @@ server.on('error', (e) => {
   process.exit(e.code === 'EADDRINUSE' ? 2 : 1)
 })
 server.listen(PORT, HOST, () => {
+  anexos.iniciar() // V1-215 (#562): antes das pendentes, que prendem as imagens delas
   restaurarPendentes() // V1-204 (#549): só a instância que abriu a porta mexe nos arquivos
   console.log(termo('term.ouvindo', { host: HOST, porta: PORT, arquivo: TOKEN_FILE }))
   uso.iniciar()
+  anexos.varrer() // o que nenhuma pendente usa e já passou do prazo
+  setInterval(() => anexos.varrer(), 60 * 1000).unref()
 })

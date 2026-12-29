@@ -6,13 +6,14 @@ O Escritório de Agentes roda na sua máquina. Este documento diz o que ele grav
 
 ## O que é gravado em disco
 
-A pasta é `~/.escritorio-agentes/` (ou a que a variável `ESCRITORIO_DIR` indicar). Nada daqui expira sozinho: **tudo fica até você apagar**, com uma única exceção, o histórico de uso de tokens (`uso/`, abaixo), que guarda 12 meses. Fora do Windows, a pasta é criada com `0700` e o token e os arquivos de dados com `0600`.
+A pasta é `~/.escritorio-agentes/` (ou a que a variável `ESCRITORIO_DIR` indicar). Nada daqui expira sozinho: **tudo fica até você apagar**, com duas exceções: o histórico de uso de tokens (`uso/`, abaixo), que guarda 12 meses, e as imagens das decisões (`anexos/`, abaixo), que saem quando a pergunta fecha. Fora do Windows, a pasta é criada com `0700` e o token e os arquivos de dados com `0600`.
 
 | Arquivo | Conteúdo |
 |---|---|
 | `token` | O token de acesso ao servidor local (64 caracteres hexadecimais, gerado na primeira execução). Quem o tem comanda as suas sessões, então não o compartilhe. |
 | `roles.json` | Qual sessão é o Gerente de Projeto de cada projeto (chave do projeto e id da sessão). |
-| `pending-questions.json` | As perguntas e decisões ainda sem resposta (perguntas, decisões e "esperando o usuário"), **com o texto da pergunta, as opções e o contexto**, para voltarem se o servidor reiniciar. Sem os arquivos anexados. No máximo 100. Cada entrada sai assim que a pergunta é respondida ou fecha, quando o prazo vence ou quando a sessão dela termina; "esperando o usuário" com mais de 24 horas não volta. Só fica nesta pasta. |
+| `pending-questions.json` | As perguntas e decisões ainda sem resposta (perguntas, decisões e "esperando o usuário"), **com o texto da pergunta, as opções, o contexto e as legendas das imagens**, para voltarem se o servidor reiniciar. Sem os arquivos anexados. No máximo 100. Cada entrada sai assim que a pergunta é respondida ou fecha, quando o prazo vence ou quando a sessão dela termina; "esperando o usuário" com mais de 24 horas não volta. Só fica nesta pasta. |
+| `anexos/` | As imagens que um agente mostra numa decisão ou pergunta: uma **cópia** do arquivo, com nome gerado pelo servidor. Só existem enquanto a pergunta está aberta; a que não chegou a ser usada sai em cerca de 1 hora. No máximo 5 MB cada, 6 por pergunta e 200 MB ao todo. O arquivo original não é alterado, e nada sai da máquina. |
 | `decisoes.log` | Registro de publicação, fechamento, restauração, falha e descarte de cada pedido de decisão: hora, ação, motivo, ids, chave do projeto, tipo, nome da ferramenta e número de tentativas. **Nunca** texto da pergunta, opções, contexto, resposta ou token. Roda por tamanho (cerca de 1 MB, mais um arquivo anterior, `decisoes.log.1`). |
 | `session-queue.json` | Pedidos de sessão na fila (nome, prompt inteiro, modelo, effort, pasta, contexto e estado). Até 200; os encerrados saem primeiro. |
 | `profile-roles.json` | O papel que você fixou para cada perfil de agente. |
@@ -29,13 +30,13 @@ A pasta é `~/.escritorio-agentes/` (ou a que a variável `ESCRITORIO_DIR` indic
 
 O servidor não grava prompts, eventos nem instruções em disco. Das perguntas, só as pendentes (`pending-questions.json`, acima).
 
-Fora dessa pasta, o servidor grava só quando você confirma **Criar arquivo** no diálogo **Novo perfil** do Elenco: o perfil de agente (`<nome>.md`, com o texto que você escreveu) em `.claude/agents/` da pasta do projeto ou em `~/.claude/agents/`. Arquivo existente nunca é sobrescrito.
+Fora dessa pasta, o servidor grava só em dois casos, sempre com a sua confirmação no Elenco. O primeiro é **Criar arquivo**, no diálogo **Novo perfil**: o perfil de agente (`<nome>.md`, com o texto que você escreveu) em `.claude/agents/` da pasta do projeto ou em `~/.claude/agents/`; arquivo existente nunca é sobrescrito. O segundo é **Gravar no arquivo**, no diálogo **Modelo e esforço**: num perfil que já existe nessas mesmas pastas, só as linhas `model` e `effort` mudam, depois de a tela mostrar o arquivo e as linhas antes e depois. Arquivos de plugin nunca são alterados.
 
 ## Uso de tokens (só com consentimento)
 
 O servidor pode ler os transcripts do Claude Code para somar o uso de tokens. **Ele só faz isso depois do seu consentimento**; antes, nenhum transcript é aberto nem listado. Consentir e apagar só valem pelo navegador, no painel de custo (botão **Custos**, atalho **U**): é nele que você permite a leitura, vê os números e apaga o histórico. No modo Demo o painel usa dados inventados e nada é lido. O custo é uma estimativa calculada nesta máquina, com a tabela de preços que vem no servidor (`server/precos.json`, que você pode sobrepor com um `precos.json` na pasta de dados); nenhum preço é buscado na internet.
 
-**O que é lido:** os arquivos `projects/*/*.jsonl` e os dos sub-agentes (`subagents/agent-*.jsonl` e o `.meta.json` de cada um), de todos os projetos, na pasta do Claude (`~/.claude` ou `CLAUDE_CONFIG_DIR`). O arquivo passa pela memória, mas só os campos abaixo são extraídos. Links simbólicos e junções dentro de `projects/` não são seguidos.
+**O que é lido:** os arquivos `projects/*/*.jsonl` e os dos sub-agentes (`subagents/agent-*.jsonl` e o `.meta.json` de cada um), de todos os projetos, na pasta do Claude (`~/.claude` ou `CLAUDE_CONFIG_DIR`). O arquivo passa pela memória, mas só os campos abaixo são extraídos. Links simbólicos e junções dentro de `projects/` não são seguidos. Para o tempo de cada card por coluna, o servidor também lê as trocas de coluna: do GitHub Project, quando você abre o painel (só dos cards mostrados, e de novo só quando o card mudou de coluna), e do quadro local, quando o navegador o grava.
 
 **O que é guardado:** só números e identificadores, agregados por dia, sessão, agente, projeto, branch, modelo e velocidade:
 
@@ -45,7 +46,8 @@ O servidor pode ler os transcripts do Claude Code para somar o uso de tokens. **
 - modelo, velocidade e a marca de pedido com prompt acima de 100 mil tokens;
 - número de respostas e de tokens (entrada, saída, leitura de cache e escrita de cache);
 - o número do card e de onde veio (nome da branch ou descrição do sub-agente);
-- para a leitura incremental: identificadores embaralhados (com sal local) de respostas e arquivos, o instante e os números de tokens de cada resposta, até onde cada arquivo foi lido e a data do consentimento. Papel, vínculo com card e título são cruzados só na hora da consulta e não vão para `uso/`.
+- as trocas de coluna de cada card (em `uso/colunas.json`): identificador do card, hora, coluna de origem e de destino, e a coluna atual; nunca o título nem o texto do card. Se você já tinha permitido a coleta antes de isso existir, o painel de custo avisa uma vez, com o botão de apagar o histórico;
+- para a leitura incremental: identificadores embaralhados (com sal local) de respostas e arquivos, o instante e os números de tokens de cada resposta, até onde cada arquivo foi lido, a data do consentimento e se o aviso das colunas já foi visto. Papel, vínculo com card e título são cruzados só na hora da consulta e não vão para `uso/`.
 
 **Nunca** são guardados texto de conversa, a descrição do sub-agente (usada só para achar o número do card e descartada), comando, caminho de arquivo ou credencial.
 
@@ -61,7 +63,7 @@ O servidor pode ler os transcripts do Claude Code para somar o uso de tokens. **
 - Os eventos recentes (ferramentas, sessões, agentes), no máximo 500 por projeto, e até 60 agentes por sessão.
 - A conversa do agente (a narração entre as ferramentas e a resposta final de cada turno), cortada em 2000 caracteres, no máximo 150 mensagens por projeto, à parte dos eventos. O plugin a lê da transcrição local da sessão, sem chamar o modelo, e o texto só vai ao servidor local; nunca vai a log nem a disco.
 - As permissões e as instruções pendentes, e as perguntas já respondidas (as pendentes também vão para `pending-questions.json`).
-- O elenco: nome, descrição, modelo e ferramentas dos perfis de agentes (`.md`) do projeto, do seu usuário, do plugin do escritório e dos plugins instalados e habilitados. Para achar esses últimos, o plugin roda `claude plugin list --json` (só leitura) ao começar a sessão e lê só a pasta `agents/` de cada um. O corpo do prompt dos perfis não é enviado.
+- O elenco: nome, descrição, modelo, esforço e ferramentas dos perfis de agentes (`.md`) do projeto, do seu usuário, do plugin do escritório e dos plugins instalados e habilitados. Para achar esses últimos, o plugin roda `claude plugin list --json` (só leitura) ao começar a sessão e lê só a pasta `agents/` de cada um. O corpo do prompt dos perfis não é enviado.
 - A cota de 5 horas e a semanal da sua conta: só o percentual usado, o horário de renovação e a hora da leitura, só na memória do servidor local, e somem quando ele encerra. Nada de plano, valor em dinheiro, e-mail ou identificador de conta.
 
 Isso se perde quando o servidor para, inclusive quando ele sai sozinho por ociosidade (por padrão, depois de 60 minutos sem sessões ao vivo nem navegadores abertos; a variável `ESCRITORIO_IDLE_EXIT_MIN` muda esse prazo).
@@ -79,13 +81,17 @@ O comando `/escritorio` grava um atalho HTML em `offices/` dentro da pasta do pl
   - `escritorio.idioma`: idioma escolhido (PT ou EN).
   - `escritorio.feedFiltro`: filtro da atividade ao vivo (Conversa, Comandos ou Tudo).
   - `escritorio.lancadorEscolha`: último modelo e effort escolhidos em "Nova sessão".
+  - `escritorio.versaoDispensada`: número da versão cujo aviso de versão nova você dispensou.
+  - `escritorio.aviso.ligado`, `escritorio.aviso.texto` e `escritorio.aviso.som`: se o aviso fora da aba está ligado, se mostra o texto da pergunta e se toca o som.
+  - `escritorio.aviso.enviadas`: identificadores das pendências já vistas ou avisadas e a hora (até 200, por 24 horas), para não avisar duas vezes. Sem texto.
+- Notificação do sistema, só se você ligar no botão da aba Decisões: a página entrega ao navegador, que a repassa ao sistema operacional (e ele pode guardá-la na central de notificações), o nome do escritório, o tipo da pendência e quem espera (os nomes que a tela mostra; o nome de uma sessão pode vir do assunto da conversa). Com "mostrar o texto da pergunta", desligada por padrão, vai também o começo da pergunta, sem endereços. Nunca vão o comando de uma permissão nem o token.
 
 ## O que sai da máquina
 
 O servidor só aceita conexões de `127.0.0.1`. Ele faz duas chamadas de saída, ambas por HTTPS:
 
-1. **`api.github.com` (GraphQL), para o Kanban.** O servidor usa a credencial do `gh` (`gh auth token`) ou a variável `ESCRITORIO_GH_TOKEN`, e a envia só no cabeçalho `Authorization` para o GitHub. A sincronização periódica só roda enquanto há um escritório aberto (a cada 30 segundos) ou uma sessão ao vivo (a cada 2 minutos); sem nenhum dos dois, ela pausa. Ela precisa de uma credencial e de um repositório com `origin` no GitHub (ou de um Project que você escolheu). A descoberta lê o remote `origin` com `git` na sua máquina e pergunta ao GitHub quais Projects o repositório tem. Depois de vinculado, o servidor lê o Project (campos, cards, comentários e a descrição das issues) e grava no GitHub o que você faz no quadro: mover card, trocar papel e agente, criar e editar issues e reordenar. O servidor envia ao GitHub: dono, repositório, número do Project, ids de cards e campos, título e descrição de issues que você cria ou edita, e o valor dos campos alterados. Sem credencial, ou com `ESCRITORIO_GH_OFF=1`, nada disso acontece e o quadro fica local.
-2. **`raw.githubusercontent.com`, na checagem de versão.** O servidor baixa o `plugin.json` do repositório de distribuição para comparar versões. O escritório ao vivo dispara a checagem ao abrir a página, e de novo quando você clica em verificar. O resultado tem cache de 1 hora. Isso revela o seu endereço IP ao GitHub. Para desligar, defina `ESCRITORIO_FONTE_VERSAO=nenhuma`. Na instalação a partir de um clone (canal dev), a versão vem de uma pasta local, sem rede.
+1. **`api.github.com` (GraphQL), para o Kanban.** O servidor usa a credencial do `gh` (`gh auth token`) ou a variável `ESCRITORIO_GH_TOKEN`, e a envia só no cabeçalho `Authorization` para o GitHub. A sincronização periódica só roda enquanto há um escritório aberto (a cada 30 segundos) ou uma sessão ao vivo (a cada 2 minutos); sem nenhum dos dois, ela pausa. Ela precisa de uma credencial e de um repositório com `origin` no GitHub (ou de um Project que você escolheu). A descoberta lê o remote `origin` com `git` na sua máquina e pergunta ao GitHub quais Projects o repositório tem. Depois de vinculado, o servidor lê o Project (campos, cards, comentários e a descrição das issues) e grava no GitHub o que você faz no quadro: mover card, trocar papel e agente, criar e editar issues e reordenar. Se você permitiu a coleta de uso, abrir o painel de custo também lê, na linha do tempo das issues e PRs mostrados ali, quando cada card trocou de coluna. O servidor envia ao GitHub: dono, repositório, número do Project, ids de cards e campos, título e descrição de issues que você cria ou edita, e o valor dos campos alterados. Sem credencial, ou com `ESCRITORIO_GH_OFF=1`, nada disso acontece e o quadro fica local.
+2. **`raw.githubusercontent.com`, na checagem de versão.** O servidor baixa o `plugin.json` do repositório de distribuição para comparar versões. O escritório ao vivo dispara a checagem ao abrir a página, quando você clica em verificar, e de novo a cada 6 horas com a aba aberta e à vista (ou ao voltar a ela, se a última tiver 6 horas ou mais); também se o servidor cair e voltar com um aviso na tela. O resultado tem cache de 1 hora, e a requisição não leva dado seu. Isso revela o seu endereço IP ao GitHub. Para montar o aviso, o servidor também lê, na própria máquina, `installed_plugins.json` (a versão instalada) e `known_marketplaces.json` (só se o marketplace está fixado numa tag ou branch), do Claude Code; nada disso sai do computador. Para desligar, defina `ESCRITORIO_FONTE_VERSAO=nenhuma`. Na instalação a partir de um clone (canal dev), a versão vem de uma pasta local, sem rede.
 
 Não há CDN: o Three.js vai embutido na página. Não há telemetria nem analytics, e nada é enviado a servidores do projeto. Os prompts e as respostas das sessões passam apenas pelo Claude Code que você já usa.
 

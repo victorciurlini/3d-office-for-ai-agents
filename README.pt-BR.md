@@ -31,7 +31,17 @@ claude plugin marketplace add victorciurlini/3d-office-for-ai-agents
 claude plugin install escritorio-agentes@escritorio-agentes
 ```
 
-Para fixar uma versão, use a tag: `claude plugin marketplace add victorciurlini/3d-office-for-ai-agents#v1.4.0`. Uma instalação fixada fica nessa versão: as versões novas não chegam, mesmo que o escritório avise que há uma.
+Para fixar uma versão, use a tag: `claude plugin marketplace add victorciurlini/3d-office-for-ai-agents#v1.5.0`. Uma instalação fixada fica nessa versão: as versões novas não chegam. Quando há uma, o escritório avisa e mostra os comandos para trocar.
+
+Para deixar de fixar, remova o marketplace e adicione de novo, sem a tag:
+
+```bash
+claude plugin marketplace remove escritorio-agentes
+claude plugin marketplace add victorciurlini/3d-office-for-ai-agents
+claude plugin install escritorio-agentes@escritorio-agentes
+```
+
+O primeiro comando desinstala o plugin, e o último instala de novo; a pasta `~/.escritorio-agentes` não é apagada. Quem instalou o plugin só para um projeto passa a tê-lo no usuário.
 
 Depois de instalar, abra uma sessão nova do Claude Code (ou rode `/reload-plugins`).
 
@@ -39,7 +49,7 @@ Depois de instalar, abra uma sessão nova do Claude Code (ou rode `/reload-plugi
 
 São quatro caminhos para receber uma versão nova, ou ficar sabendo dela.
 
-1. **O aviso do escritório.** No escritório ao vivo, o selo `v<versão>` mostra a versão em uso. Quando há uma versão mais nova, aparece "nova: X" e o botão **Atualizar**. O botão ↻ verifica de novo. O clique em Atualizar abre uma confirmação que mostra os comandos; nada roda antes de você confirmar.
+1. **O aviso do escritório.** No escritório ao vivo, o selo `v<versão>` mostra a versão em uso. Quando há uma versão mais nova, aparece "nova: X" e o botão **Atualizar**. O botão ↻ verifica de novo; com a aba aberta, o escritório também verifica a cada 6 horas e mostra um aviso, que você pode dispensar. O clique em Atualizar abre uma confirmação que mostra os comandos; nada roda antes de você confirmar.
 
    ![Selo da versão em uso, aviso de versão nova e botão Atualizar no topo do escritório](imagens/07-atualizacao-pt.png)
 
@@ -86,6 +96,8 @@ O chip no topo do escritório mostra o modo:
 
 *Clique num personagem para abrir o painel dele: contexto usado, atividade ao vivo e o campo de instruções.*
 
+O botão de expandir, no cabeçalho do painel, abre uma visão maior, com a conversa em balões ao lado dos detalhes. Decisões simples se respondem ali mesmo.
+
 - `/escritorio lt`: abre o escritório sem promover, volta a sessão a LT e guarda a preferência do projeto (o comando e o botão deixam de promover).
 - `/escritorio gp`: promove de novo e apaga a preferência.
 - `pm` e `tl` valem como as grafias em inglês de `gp` e `lt`, e o `/office` faz o mesmo que o `/escritorio`.
@@ -102,7 +114,8 @@ Tudo o que espera por você aparece no escritório (na "sala de vidro", no perso
 - **Permissões:** o cartão tem os botões **Permitir** e **Negar**.
 - **Perguntas** (`AskUserQuestion`) e as ferramentas do plugin `PerguntarAoUsuario` (qualquer agente, inclusive sub-agentes em segundo plano, pergunta e espera; prazo padrão de 10 minutos) e `PedirDecisao` (2 a 4 opções com descrição e uma recomendada; prazo padrão de 15 minutos). Vencido o prazo, a ferramenta devolve "sem resposta".
 - **"Esperando o usuário":** quando a caixa de "próximo passo" do Claude Desktop ou um fim de turno com pergunta deixa a sessão parada, o pedido também aparece no escritório. Responder lá envia o texto como mensagem à sessão.
-- A aba **🙋 Decisões** lista os pedidos pendentes.
+- **Imagens:** um agente pode mandar até 6 imagens com uma pergunta ou decisão. Elas aparecem em miniaturas no cartão, e um clique amplia.
+- A aba **🙋 Decisões** lista os pedidos pendentes. O botão **Avisar quando precisarem de mim** liga a notificação do sistema para quando o escritório está fora de vista.
 - **Modos auto, bypass e dontAsk não geram cartão de permissão.** É o esperado: nesses modos o próprio Claude Code já decide.
 
 ### Ferramentas que só o app do Claude aprova

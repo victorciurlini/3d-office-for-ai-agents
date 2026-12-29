@@ -116,12 +116,31 @@ export function criarChecagem({ env = process.env, agora = () => Date.now() } = 
   }
 }
 
+// V1-194 (#526): marketplace fixado (adicionado com #ref). O Claude Code grava o ref em <plugins>/known_marketplaces.json
+// (<nome>.source.ref, provado numa instalação real) e `plugin update` só anda até ele: a versão nova publicada no main não chega.
+// Fixado = qualquer ref diferente de main/HEAD (tag ou outro branch). Só o ref e se a origem é o repositório oficial saem daqui;
+// arquivo ausente, inválido ou de formato diferente = null (tudo como antes).
+export const REPO_DISTRIBUICAO = 'victorciurlini/3d-office-for-ai-agents'
+const REF_RE = /^[A-Za-z0-9][A-Za-z0-9._+\/-]{0,99}$/
+export function fixacaoDe(arquivo, marketplace) {
+  try {
+    if (typeof marketplace !== 'string' || !MKT_RE.test(marketplace)) return null
+    const j = JSON.parse(fs.readFileSync(arquivo, 'utf8'))
+    const s = Object.prototype.hasOwnProperty.call(j, marketplace) ? j[marketplace].source : null
+    const ref = s && s.ref
+    if (typeof ref !== 'string' || !REF_RE.test(ref) || ref === 'main' || ref === 'HEAD') return null
+    const origem = String(s.repo || s.url || '').replace(/^https:\/\/github\.com\//i, '').replace(/^git@github\.com:/i, '').replace(/\.git$/i, '')
+    return { ref, oficial: origem.toLowerCase() === REPO_DISTRIBUICAO }
+  } catch { return null }
+}
+
 // Plano fixo de cada ação: lista de { file, args, verbatim?, desc }. Lança AtualizarErro (400/409/503).
-export function planejar(acao, { canal, marketplace, pastaPlugin, env = process.env, platform = process.platform }) {
+export function planejar(acao, { canal, marketplace, fixado = null, pastaPlugin, env = process.env, platform = process.platform }) {
   if (typeof acao !== 'string' || !ACOES.includes(acao)) throw new AtualizarErro(msg('versao.acao-desconhecida', { a: ACOES[0], b: ACOES[1] }), 400)
   if (acao === 'marketplace') {
     if (canal !== 'marketplace') throw new AtualizarErro(msg('versao.marketplace-so-canal', { canal }), 409)
     if (typeof marketplace !== 'string' || !MKT_RE.test(marketplace)) throw new AtualizarErro(msg('versao.marketplace-invalido'), 409)
+    if (fixado) throw new AtualizarErro(msg('versao.marketplace-fixado', { ref: fixado.ref }), 409)
     const bin = resolveClaude(env)
     if (!bin) throw new AtualizarErro(msg('versao.claude-ausente'), 503)
     const alvo = 'escritorio-agentes@' + marketplace
