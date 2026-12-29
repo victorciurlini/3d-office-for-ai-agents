@@ -2,7 +2,9 @@
 
 # Escritório de Agentes (plugin do Claude Code)
 
-![Escritório de Agentes: veja o que as suas sessões e sub-agentes do Claude Code estão fazendo, num escritório 3D](imagens/01-hero-pt.png)
+[![Escritório de Agentes: veja o que as suas sessões e sub-agentes do Claude Code estão fazendo, num escritório 3D](imagens/01-hero-pt.png)](https://victorciurlini.github.io/3d-office-for-ai-agents/demo/)
+
+**[▶ Abrir a demo](https://victorciurlini.github.io/3d-office-for-ai-agents/demo/)** no navegador: sem instalar nada e com dados fictícios. Ou [veja o que ele faz](https://victorciurlini.github.io/3d-office-for-ai-agents/pt/).
 
 Um escritório 3D no navegador que mostra, em tempo real, o que as suas sessões e sub-agentes do Claude Code estão fazendo. Por ele você também responde perguntas, aprova permissões e manda instruções às sessões.
 

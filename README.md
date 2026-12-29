@@ -2,7 +2,9 @@
 
 # Office: a 3D workspace for your Claude Code agents
 
-![Office: see what your Claude Code sessions and subagents are doing, in a 3D workspace](imagens/01-hero.png)
+[![Office: see what your Claude Code sessions and subagents are doing, in a 3D workspace](imagens/01-hero.png)](https://victorciurlini.github.io/3d-office-for-ai-agents/demo/)
+
+**[▶ Try the live demo](https://victorciurlini.github.io/3d-office-for-ai-agents/demo/)** in your browser: nothing to install, and all the data is made up. Or [see what it does](https://victorciurlini.github.io/3d-office-for-ai-agents/).
 
 Office is a 3D workspace in your browser that shows, in real time, what your Claude Code sessions and subagents are doing. You can also use it to answer questions, approve permissions, and send instructions to your sessions. "Escritório" is Portuguese for "office", which is where the `/escritorio` command gets its name.
 
